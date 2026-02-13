@@ -17929,3 +17929,23 @@ Stack trace:
 [stacktrace]
 #0 {main}
 "} 
+[2026-02-13 15:08:38] local.ERROR: Uncaught Error: Call to undefined method Illuminate\Support\Facades\DB::getTable() in Command line code:26
+Stack trace:
+#0 {main}
+  thrown {"exception":"[object] (Symfony\\Component\\ErrorHandler\\Error\\FatalError(code: 0): Uncaught Error: Call to undefined method Illuminate\\Support\\Facades\\DB::getTable() in Command line code:26
+Stack trace:
+#0 {main}
+  thrown at Command line code:26)
+[stacktrace]
+#0 {main}
+"} 
+[2026-02-13 15:11:07] local.ERROR: Uncaught Error: Call to undefined method Illuminate\Support\Facades\DB::getTable() in Command line code:26
+Stack trace:
+#0 {main}
+  thrown {"exception":"[object] (Symfony\\Component\\ErrorHandler\\Error\\FatalError(code: 0): Uncaught Error: Call to undefined method Illuminate\\Support\\Facades\\DB::getTable() in Command line code:26
+Stack trace:
+#0 {main}
+  thrown at Command line code:26)
+[stacktrace]
+#0 {main}
+"} 
