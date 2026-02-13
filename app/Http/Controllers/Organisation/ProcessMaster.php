@@ -10,7 +10,7 @@ use App\Models\OrgUser;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Exception;
 use Session;
-use DB;
+use Illuminate\Support\Facades\DB;
 use \stdClass;
 
 class ProcessMaster extends Controller
@@ -2109,6 +2109,230 @@ class ProcessMaster extends Controller
                         'message' => 'Success',
                         'details' => 'Passbook Configured Successfully !!',
                     ],200);
+ 
+             } catch (Exception $ex) {
+                 DB::connection('coops')->rollBack();
+                 $response = response()->json([
+                     'message' => 'Error Found',
+                     'details' => $ex->getMessage(),
+                 ],400);
+     
+                 throw new HttpResponseException($response);
+             }
+         }
+         else{
+ 
+             $errors = $validator->errors();
+ 
+             $response = response()->json([
+                 'message' => 'Invalid data send',
+                 'details' => $errors->messages(),
+             ],400);
+         
+             throw new HttpResponseException($response);
+         }
+    }
+
+    public function get_sub_ledg_head(){
+        try {
+
+            $sql = DB::select("Select Id,Ledger_Name From mst_org_acct_ledger Where Sub_Head Not In (1,2,4,5,6,7,8,11,12,13,14,15,16,17,18,19,22,25,28,29,30,31,32,35,36,43) Order By Sub_Head;");
+            if(!$sql){
+              throw new Exception;
+            }
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => 'No Data Found',
+                ], 200);
+            }
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ],200);
+
+        } catch (Exception $ex) {
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ],400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_subledger(Request $request){
+        $validator = Validator::make($request->all(),[
+            'org_id' => 'required',
+            'ledger_name' => 'required',
+            'under_head' => 'required',
+            'branch_id' => 'required'
+         ]);
+ 
+         if($validator->passes()){
+ 
+             try {
+ 
+                 $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                 if(!$sql){
+                   throw new Exception;
+                 }
+                 $org_schema = $sql[0]->db;
+                 $db = Config::get('database.connections.mysql');
+                 $db['database'] = $org_schema;
+                 config()->set('database.connections.coops', $db);
+ 
+                 DB::connection('coops')->beginTransaction();
+
+                 $sql = DB::connection('coops')->statement("Call USP_ADD_EDIT_SUBLEDGER(?,?,?,?,?,?,?,@error,@message);",[null,$request->ledger_name,$request->under_head,$request->open_balance,$request->branch_id,auth()->user()->Id,1]);
+ 
+                 if(!$sql){
+                     throw new Exception;
+                 }
+
+                 $result = DB::connection('coops')->select("Select @error As Error,@message As Message");
+                 $error = $result[0]->Error;
+                 $message = $result[0]->Message;
+
+                 if($error<0){
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $message,
+                    ],200);
+                 }
+                 else{
+                    DB::connection('coops')->commit();
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => 'Ledger Created Successfully !!',
+                    ],200);
+                 }
+      
+ 
+             } catch (Exception $ex) {
+                 DB::connection('coops')->rollBack();
+                 $response = response()->json([
+                     'message' => 'Error Found',
+                     'details' => $ex->getMessage(),
+                 ],400);
+     
+                 throw new HttpResponseException($response);
+             }
+         }
+         else{
+ 
+             $errors = $validator->errors();
+ 
+             $response = response()->json([
+                 'message' => 'Invalid data send',
+                 'details' => $errors->messages(),
+             ],400);
+         
+             throw new HttpResponseException($response);
+         }
+    }
+
+    public function get_sub_ledger_list(Request $request){
+       try {
+            $sql = DB::select("SELECT UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception("Unable to fetch schema");
+            }
+
+            $org_schema = $sql[0]->db;
+
+            // Set dynamic DB connection
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            // Set page size (default 10)
+            $perPage = $request->input('per_page', 10);
+
+            // Use query builder for paginate()
+            $query = DB::connection('coops')->table('mst_acct_subledger')
+                ->select('Id', 'Ledger_Name', DB::raw('UDF_GET_GL_NAME(Under_Head) AS Head_Name'), 'Under_Head', 'Open_Balance')
+                ->where('Is_Active', 1)
+                ->where('Branch_Id', $request->branch_id);
+
+            $data = $query->paginate($perPage);
+
+            if ($data->isEmpty()) {
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $data,
+            ], 200);
+
+} catch (Exception $ex) {
+    $response = response()->json([
+        'message' => 'Error Found',
+        'details' => $ex->getMessage(),
+    ], 400);
+
+    throw new HttpResponseException($response);
+}
+
+    }
+
+    public function update_sub_ledger(Request $request){
+        $validator = Validator::make($request->all(),[
+            'org_id' => 'required',
+            'ledger_id' => 'required',
+            'ledger_name' => 'required',
+            'under_head' => 'required',
+            'branch_id' => 'required'
+         ]);
+ 
+         if($validator->passes()){
+ 
+             try {
+ 
+                 $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                 if(!$sql){
+                   throw new Exception;
+                 }
+                 $org_schema = $sql[0]->db;
+                 $db = Config::get('database.connections.mysql');
+                 $db['database'] = $org_schema;
+                 config()->set('database.connections.coops', $db);
+ 
+                 DB::connection('coops')->beginTransaction();
+
+                 $sql = DB::connection('coops')->statement("Call USP_ADD_EDIT_SUBLEDGER(?,?,?,?,?,?,?,@error,@message);",[$request->ledger_id,$request->ledger_name,$request->under_head,$request->open_balance,$request->branch_id,auth()->user()->Id,2]);
+ 
+                 if(!$sql){
+                     throw new Exception;
+                 }
+
+                 $result = DB::connection('coops')->select("Select @error As Error,@message As Message");
+                 $error = $result[0]->Error;
+                 $message = $result[0]->Message;
+
+                 if($error<0){
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $message,
+                    ],200);
+                 }
+                 else{
+                    DB::connection('coops')->commit();
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => 'Ledger Updated Successfully !!',
+                    ],200);
+                 }
+      
  
              } catch (Exception $ex) {
                  DB::connection('coops')->rollBack();

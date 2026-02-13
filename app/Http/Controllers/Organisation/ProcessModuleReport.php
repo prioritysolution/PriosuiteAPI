@@ -242,6 +242,51 @@ class ProcessModuleReport extends Controller
                 throw new HttpResponseException($response);
             }
     }
+
+    public function process_share_receipt(Request $request){
+         try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                $sql = DB::connection('coops')->select("Call USP_RPT_SHARE_RECEIPT(?,?);",[$request->trans_Id,$request->date]);
+                
+                if (empty($sql)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => [],
+                    ], 200);
+                }
+                $jsonString = (array)$sql[0]; // convert stdClass to array
+                $json = reset($jsonString);   // get the first value (JSON string)
+
+                // Decode JSON string to array
+                $data = is_string($json) ? json_decode($json, true) : $json;
+
+                    return response()->json([
+                        'message' => 'Data Found',
+                        'details' => $data,
+                    ],200);
+                
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
     ####################################################################### End Membership Module #############################################################################################    
     ####################################################################### Deposit Module #####################################################################################################
 
@@ -499,6 +544,51 @@ class ProcessModuleReport extends Controller
                 throw new HttpResponseException($response);
             }
     }
+
+    public function process_deposit_receipt(Request $request){
+        try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                $sql = DB::connection('coops')->select("Call USP_RPT_DEPOSIT_RECEIPT(?,?);",[$request->trans_Id,$request->date]);
+                
+                if (empty($sql)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => [],
+                    ], 200);
+                }
+                $jsonString = (array)$sql[0]; // convert stdClass to array
+                $json = reset($jsonString);   // get the first value (JSON string)
+
+                // Decode JSON string to array
+                $data = is_string($json) ? json_decode($json, true) : $json;
+
+                    return response()->json([
+                        'message' => 'Data Found',
+                        'details' => $data,
+                    ],200);
+                
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
     ################################################################################ End Deposit Module ###########################################################################################
     ################################################################################ Loan Module Start ############################################################################################
     public function get_ln_report_type(){
@@ -634,6 +724,259 @@ class ProcessModuleReport extends Controller
                         'details' => $sql,
                     ],200);
                 
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
+    public function process_loan_receipt(Request $request){
+        try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                $sql = DB::connection('coops')->select("Call USP_RPT_LOAN_RECEIPT(?);",[$request->trans_id]);
+                
+                if (empty($sql)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => [],
+                    ], 200);
+                }
+
+                $jsonString = (array)$sql[0]; // convert stdClass to array
+                $json = reset($jsonString);   // get the first value (JSON string)
+
+                // Decode JSON string to array
+                $data = is_string($json) ? json_decode($json, true) : $json;
+
+                    return response()->json([
+                        'message' => 'Data Found',
+                        'details' => $data,
+                    ],200);
+                
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
+    public function process_guranteer_details(Request $request){
+        try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                $sql = DB::connection('coops')->select("Call USP_RPT_GURANTEER_STATUS(?,?);",[$request->mem_no,$request->date]);
+                
+                if (empty($sql)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => [],
+                    ], 200);
+                }
+
+               $guranteer_data = [];
+
+               foreach ($sql as $guranteer) {
+                
+                if($guranteer->Cif_No){
+                    $guranteer_data['Data'] = [
+                        'Basic_details'=>[
+                            'CIf_No' => $guranteer->Cif_No,
+                            'Member_Name' =>$guranteer->Mem_Name,
+                            'Gurdain_Name' => $guranteer->Gur_Name,
+                            'Member_No' => $guranteer->Member_No,
+                            'Admission_Date' => $guranteer->Adm_Date,
+                            'Share_Balance' => $guranteer->Share_Bal,
+                            'Tf_Paid' => $guranteer->Tf_Paid,
+                            'Gf_Acct_No' => $guranteer->Gf_Acct_No,
+                            'gf_Balance' => $guranteer->Gf_Balance,
+                            'Sb_Acct_No' => $guranteer->Sb_Acct_No,
+                        ],
+                        'Own_Loan'=>[],
+                        'Guranteer_loan'=>[],
+                    ];
+                }
+
+                if($guranteer->Loan_Type==='O'){
+                    $guranteer_data['Data']['Own_Loan'][]=[
+                        'Account_No' => $guranteer->Loan_Acct_No,
+                        'Member_Name' => $guranteer->Mem_Name,
+                        'Product_Name' => $guranteer->Prod_Name,
+                        'Member_No' => $guranteer->Mem_No,
+                        'Issue_Date' => $guranteer->Issue_Date,
+                        'Loan_Amount' => $guranteer->Disb_Amt,
+                        'Outs_Bal' => $guranteer->Outs_Amt,
+                        'Curr_Balance' => $guranteer->Curr_Bal,
+                        'Od_Balance' => $guranteer->Od_Bal,
+                        'Curr_Intt' => $guranteer->Curr_Intt,
+                        'Od_Intt' => $guranteer->Od_Intt,
+                        'Due_Inst' => $guranteer->Inst_Due,
+                    ];
+                }
+
+                if($guranteer->Loan_Type==='G'){
+                    $guranteer_data['Data']['Guranteer_loan'][]=[
+                        'Account_No' => $guranteer->Loan_Acct_No,
+                        'Member_Name' => $guranteer->Mem_Name,
+                        'Product_Name' => $guranteer->Prod_Name,
+                        'Member_No' => $guranteer->Mem_No,
+                        'Issue_Date' => $guranteer->Issue_Date,
+                        'Loan_Amount' => $guranteer->Disb_Amt,
+                        'Outs_Bal' => $guranteer->Outs_Amt,
+                        'Curr_Balance' => $guranteer->Curr_Bal,
+                        'Od_Balance' => $guranteer->Od_Bal,
+                        'Curr_Intt' => $guranteer->Curr_Intt,
+                        'Od_Intt' => $guranteer->Od_Intt,
+                        'Due_Inst' => $guranteer->Inst_Due,
+                    ];
+                }
+                
+               }
+
+               $guranteer_data = array_values($guranteer_data);
+
+               return response()->json([
+                        'message' => 'Data Found',
+                        'details' => $guranteer_data,
+                    ],200);
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
+    public function process_default_report(Request $request){
+        try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                $sql = DB::connection('coops')->select("Call USP_RPT_LOAN_DEFAULTER_LIST(?,?,?,?,?,?);",[$request->prod_id,$request->date,$request->frm_month,$request->to_month,$request->report_type,$request->view_type]);
+                
+                if (empty($sql)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => [],
+                    ], 200);
+                }
+
+               $default_data = [];
+
+               foreach ($sql as $default) {
+                
+                if($default->Member_Name){
+                    if(!isset($default_data[$default->Acct_Id])){
+                        $default_data[$default->Acct_Id]=[
+                            "Member_No" => $default->Member_No,
+                            "Member_Name" => $default->Member_Name,
+                            "Account_No" => $default->Acount_No,
+                            "Disb_Date" => $default->Disb_Date,
+                            "Balance" => $default->Balance,
+                            "Interest" => $default->Interst,
+                            "OD_Principal" => $default->Od_Principal,
+                            "OD_Interest" => $default->Od_Interest,
+                            "Due_Month" => $default->Due_Month,
+                            "Final_Date" => $default->Final_Date,
+                            "Gurantor_Data" =>[],
+                        ];
+                    }
+                }
+
+                if($default->G_Mem_No){
+                        $default_data[$default->Acct_Id]["Gurantor_Data"][]=[
+                            "Gurantor_Name" => $default->G_Mem_No.' '. $default->G_Name
+                        ];
+                    }
+                
+               }
+
+               $default_data = array_values($default_data);
+
+               return response()->json([
+                        'message' => 'Data Found',
+                        'details' => $default_data,
+                    ],200);
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
+    public function process_curr_od_ledger(Request $request){
+        try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                $basic_data = DB::connection('coops')->select("Call USP_RPT_LOAN_CURR_OD_LEDGER(?,?,?,?);",[$request->acct_id,$request->frm_date,$request->to_date,1]);
+                $trans_data = DB::connection('coops')->select("Call USP_RPT_LOAN_CURR_OD_LEDGER(?,?,?,?);",[$request->acct_id,$request->frm_date,$request->to_date,2]);
+                
+                if (empty($basic_data)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => 'Please Enter A Valid Loan Account No !!',
+                    ], 200);
+                }
+
+               return response()->json([
+                        'message' => 'Data Found',
+                        'details' => ["Basic_Data" => $basic_data,"Trans_Data" => $trans_data],
+                    ],200);
 
             } catch (Exception $ex) {
                 

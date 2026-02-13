@@ -31,7 +31,7 @@ class ProcessVoucherEntry extends Controller
     public function get_ledger_list(){
         try {
            
-            $sql = DB::select("Select Id,Ledger_Name From mst_org_acct_ledger Where Sub_Head Not In (4,12,13,14,15,16,25,22,28) Order By Sub_Head;");
+            $sql = DB::select("Select m.Id,Concat(m.Ledger_Name,' - ',h.Head_Name) As Ledger_Name From mst_org_acct_ledger m Join mst_org_acct_sub_head s On s.Id=m.Sub_Head Join mst_org_accounts_head h On h.Id=s.Head_Id Where Sub_Head Not In (4,12,13,14,15,16,25,22,28) Order By Sub_Head;");
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -70,7 +70,7 @@ class ProcessVoucherEntry extends Controller
             config()->set('database.connections.coops', $db);
         
             // Get pagination parameters
-            $perPage = request()->get('limit', 10); // Default items per page: 10
+            $perPage = request()->get('limit', 50); // Default items per page: 10
             $page = request()->get('page', 1); // Default page: 1
             $offset = ($page - 1) * $perPage;
             $searchQuery = $request->input('search');
@@ -197,20 +197,20 @@ class ProcessVoucherEntry extends Controller
                 if(is_array($request->vouch_data)){
                     $vouch_data = $this->convertToObject($request->vouch_data);
                     foreach ($vouch_data as $vouch_details) {
-                        DB::connection('coops')->statement("Insert Into temp_vouch_data (Gl_Id,Trans_Typ,Amount,Sub_Ledg_Id,Subledg_Narr,Subledg_Type) Values (?,?,?,?,?,?);",[$vouch_details->gl,$vouch_details->drCr,$vouch_details->amount,$vouch_details->subLedger,$vouch_details->ledgerNarration,$vouch_details->subledg_type]);
+                        DB::connection('coops')->statement("Insert Into temp_vouch_data (Gl_Id,Trans_Typ,Amount,Sub_Ledg_Id,Subledg_Narr,Subledg_Type) Values (?,?,?,?,?,?);",[$vouch_details->gl,$vouch_details->drCr,$vouch_details->amount,$vouch_details->subLedger,$vouch_details->ledgerNarration,isset($vouch_details->subledg_type) ? $vouch_details->subledg_type : null]);
                     }
-                    
                 }
                 
-                $sql = DB::connection('coops')->statement("Call USP_ADD_VOUCHER(?,?,?,?,?,?,?,?,@error,@message);",[$request->trans_date,$request->vouch_type,$request->narration,$request->manual_vouch_no,$request->amount,$request->fin_id,$request->branch_id,auth()->user()->Id]);
+                $sql = DB::connection('coops')->statement("Call USP_ADD_VOUCHER(?,?,?,?,?,?,?,?,@error,@message,@rec_data);",[$request->trans_date,$request->vouch_type,$request->narration,$request->manual_vouch_no,$request->amount,$request->fin_id,$request->branch_id,auth()->user()->Id]);
                 
                 if(!$sql){
                     throw new Exception('Operation Error !!');
                 }
 
-                $sql = DB::connection('coops')->select("Select @error As Error,@message As Message");
+                $sql = DB::connection('coops')->select("Select @error As Error,@message As Message,@rec_data As Print_Data");
                 $error_No = $sql[0]->Error;
                 $message = $sql[0]->Message;
+                $data = $sql[0]->Print_Data;
 
                 if($error_No<0){
                     DB::connection('coops')->rollBack();
@@ -224,6 +224,7 @@ class ProcessVoucherEntry extends Controller
                     return response()->json([
                         'message' => 'Success',
                         'details' => $message,
+                        'Data' => json_decode($data)
                     ],200);
                 }
 
@@ -339,6 +340,79 @@ class ProcessVoucherEntry extends Controller
                     return response()->json([
                         'message' => 'Success',
                         'details' => $message,
+                    ],200);
+                }
+
+            } catch (Exception $ex) {
+                DB::connection('coops')->rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+        }
+        else{
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ],400);
+        
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_provision(Request $request){
+        $validator = Validator::make($request->all(),[
+            'prov_date' => 'required',
+            'ledg_id' => 'required',
+            'prov_type' => 'required',
+            'prov_perc' => 'required',
+            'prov_amt' => 'required',
+            'org_id' => 'required'
+        ]);
+
+        if($validator->passes()){
+
+            try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+                DB::connection('coops')->beginTransaction();
+
+                
+                $sql = DB::connection('coops')->statement("Call USP_POST_PROVISION(?,?,?,?,?,?,@error,@message);",[$request->prov_date,$request->ledg_id,$request->prov_type,$request->prov_perc,$request->prov_amt,auth()->user()->Id]);
+                
+                if(!$sql){
+                    throw new Exception('Operation Error !!');
+                }
+
+                $sql = DB::connection('coops')->select("Select @error As Error,@message As Message");
+                $error_No = $sql[0]->Error;
+                $message = $sql[0]->Message;
+
+                if($error_No<0){
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $message,
+                    ],200);
+                }
+                else{
+                    DB::connection('coops')->commit();
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => 'Provision Successfully Posted For This Year !!',
                     ],200);
                 }
 

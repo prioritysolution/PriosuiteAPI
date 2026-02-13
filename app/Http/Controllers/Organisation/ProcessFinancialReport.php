@@ -420,7 +420,7 @@ class ProcessFinancialReport extends Controller
                 $db['database'] = $org_schema;
                 config()->set('database.connections.coops', $db);
 
-                $sql = DB::connection('coops')->select("Call USP_RPT_ACCTLEDGER(?,?,?,?);",[$request->ledger_id,$request->form_date,$request->to_date,$request->branch_id]);
+                $sql = DB::connection('coops')->select("Call USP_RPT_ACCTLEDGER(?,?,?,?);",[$request->ledger_id,$request->date,$request->to_date,$request->branch_id]);
                 
                 if (empty($sql)) {
                     // Custom validation for no data found
@@ -681,6 +681,163 @@ class ProcessFinancialReport extends Controller
                     return response()->json([
                         'message' => 'Data Found',
                         'details' => $sql,
+                    ],200);
+                
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
+    public function get_scroll_user(Request $request){
+        try {
+
+                $sql = DB::select("Call USP_GET_SCROLL_USER(?,?,?);",[$request->org_id,$request->branch_id,auth()->user()->Id]);
+                
+                if (empty($sql)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => [],
+                    ], 200);
+                }
+
+                    return response()->json([
+                        'message' => 'Data Found',
+                        'details' => $sql,
+                    ],200);
+                
+
+            } catch (Exception $ex) {
+                
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+    }
+
+    public function process_user_scroll(Request $request){
+      try {
+        // Get schema
+        $sql = DB::select("SELECT UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+        if (!$sql) {
+            throw new Exception("Organization schema not found.");
+        }
+
+        $org_schema = $sql[0]->db;
+        $db = Config::get('database.connections.mysql');
+        $db['database'] = $org_schema;
+        config()->set('database.connections.coops', $db);
+
+        // Call procedure
+        $sql = DB::connection('coops')->select("CALL USP_RPT_CASH_BOOK_USER(?,?,?);", [
+            $request->branch_id,
+            $request->date,
+            $request->user_id
+        ]);
+
+        if (empty($sql)) {
+            return response()->json([
+                'message' => 'No Data Found',
+                'data' => [],
+            ], 200);
+        }
+
+        // Group all entries by Gl_Id
+        $grouped = collect($sql)->groupBy('Gl_Id')->map(function ($items, $glId) {
+            $first = $items->first();
+            return [
+                'Gl_Id'       => $glId,
+                'Ledger_Name' => $first->Ledger_Name,
+                'entries'     => $items->map(function ($item) {
+                    return [
+                        'Trans_Id'    => $item->Trans_Id,
+                        'Vouch_No'    => $item->Vouch_No,
+                        'Particulars' => $item->Particulars,
+                        'Rec_Cash'    => $item->Rec_Cash,
+                        'Pay_Cash'    => $item->Pay_Cash,
+                    ];
+                })->values()
+            ];
+        })->values();
+
+        return response()->json([
+            'message' => 'Data Found',
+            'data'    => $grouped,
+        ], 200);
+
+    } catch (Exception $ex) {
+        $response = response()->json([
+            'message' => 'Error Found',
+            'details' => $ex->getMessage(),
+        ], 400);
+
+        throw new HttpResponseException($response);
+    }
+    }
+
+    public function process_sub_ledger(Request $request){
+        try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;",[$request->org_id]);
+                if(!$sql){
+                  throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                $sql = DB::connection('coops')->select("Call USP_RPT_SUBLEDGER(?,?,?);",[$request->acct_id,$request->frm_date,$request->to_date]);
+                
+                if (empty($sql)) {
+                    // Custom validation for no data found
+                    return response()->json([
+                        'message' => 'No Data Found',
+                        'details' => [],
+                    ], 200);
+                }
+
+                $ledger_data = [];
+
+                foreach ($sql as $data) {
+                    if($data->Ledger_Name){
+                        $ledger_data['Ledger']=[
+                            'basic_details' => [
+                                "Ledger_Name" =>$data->Ledger_Name,
+                                "Under_Head" => $data->Under_Head
+                            ],
+                            'transaction_data'=>[]
+                        ];
+                    }
+
+                    if($data->Trans_Date){
+                        $ledger_data['Ledger']['transaction_data'][]=[
+                            "Trans_Id" => $data->Trans_Id,
+                            "Vouch_No" => $data->Vouch_No,
+                            "Trans_Date" => $data->Trans_Date,
+                            "Particulars" => $data->Particulars,
+                            "Debit" => $data->Debit,
+                            "Credit" => $data->Credit,
+                            "Balance" => $data->Balance,
+                            "Type" => $data->Balance_Type
+                        ];
+                    }
+                }
+                
+                $ledger_data = array_values($ledger_data);
+                    return response()->json([
+                        'message' => 'Data Found',
+                        'details' => $ledger_data,
                     ],200);
                 
 

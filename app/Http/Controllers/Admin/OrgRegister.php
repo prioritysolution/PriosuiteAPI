@@ -12,9 +12,11 @@ use Exception;
 use Session;
 use DB;
 use \stdClass;
+use App\Traits\LogoUpload;
 
 class OrgRegister extends Controller
 {
+    use LogoUpload;
     public function get_org_type(){
         try {
             
@@ -78,7 +80,30 @@ class OrgRegister extends Controller
             try {
                
                 DB::beginTransaction();
-                $sql = DB::statement("Call USP_POST_ORG(?,?,?,?,?,?,?,?,?,@error,@message);",[$request->org_type,$request->org_name,$request->org_address,$request->org_mobile,$request->org_mail,$request->org_reg_no,$request->org_reg_date,auth()->user()->Id,$request->org_gstin]);
+
+                $logo = '';
+                $org_gst = $request->input('org_gstin')=='null' ? null : $request->input('org_gstin');
+
+                if($request->hasFile('org_logo')){
+                    $image = $request->file('org_logo');
+                    $extension = strtolower($image->getClientOriginalExtension());
+                    $allowedExtensions = ['jpeg', 'jpg', 'png'];
+                    if(in_array($extension, $allowedExtensions)){
+                        // Define the directory dynamically
+                        $directory = 'logo/';
+                            
+                        // Upload and compress the image
+                        $path = $this->uploadAndCompressImage($image, 'logo'.$request->org_id,$directory);
+                        $logo = $path;
+                        // Save the path to the database or perform other actions
+                    }
+                    else{
+                        throw new Exception("Invalid File Format !!");
+                    }
+                }
+
+
+                $sql = DB::statement("Call USP_POST_ORG(?,?,?,?,?,?,?,?,?,?,?,?,@error,@message);",[1,null,$request->org_type,$request->org_name,$request->org_address,$request->org_mobile,$request->org_mail,$request->org_reg_no,$request->org_reg_date,auth()->user()->Id,$org_gst,$logo]);
 
                 if(!$sql){
                     throw new Exception;
@@ -129,15 +154,38 @@ class OrgRegister extends Controller
     public function get_org_list(){
         try {
             
-            $sql = DB::select("Select m.Id,m.Org_Name,m.Org_Address,m.Org_Mobile,m.Org_Mail,concat(m.Org_Reg_No,' - ',DATE_FORMAT(m.Org_Reg_Date, '%d-%M-%Y')) As Reg_No,t.Type_Name,Case When m.Is_Active=1 Then 'Active' Else 'De-Active' End As Status From mst_org_register m join mst_org_type t on t.Id=m.Og_Type;");
+            $sql = DB::select("Select m.Id,m.Org_Name,m.Org_Address,m.Org_Mobile,m.Org_Mail,concat(m.Org_Reg_No,' - ',DATE_FORMAT(m.Org_Reg_Date, '%d-%M-%Y')) As Reg_No,m.Org_Reg_No,m.Org_Reg_Date,m.Org_GSTIN,m.Org_Logo,m.Og_Type,t.Type_Name,Case When m.Is_Active=1 Then 'Active' Else 'De-Active' End As Status From mst_org_register m join mst_org_type t on t.Id=m.Og_Type;");
 
             if(!$sql){
                 throw new Exception;
             }
 
+            $data = [];
+            foreach ($sql as $org_data) {
+                if(!isset($data[$org_data->Id])){
+                    $data[$org_data->Id]=[
+                        "Id" => $org_data->Id,
+                        "Org_Name" => $org_data->Org_Name,
+                        "Org_Address" => $org_data->Org_Address,
+                        "Org_Mobile" => $org_data->Org_Mobile,
+                        "Org_Mail" => $org_data->Org_Mail,
+                        "Reg_No" => $org_data->Reg_No,
+                        "Org_Reg_No" => $org_data->Org_Reg_No,
+                        "Org_Reg_Date" => $org_data->Org_Reg_Date,
+                        "Org_GSTIN" => $org_data->Org_GSTIN,
+                        "Org_Logo" => $this->getUrl($org_data->Id,$org_data->Org_Logo),
+                        "Og_Type" => $org_data->Og_Type,
+                        "Type_Name" => $org_data->Type_Name,
+                        "Status" => $org_data->Status
+                    ];
+                }
+            }
+
+            $data = array_values($data);
+
             return response()->json([
                 'message' => 'Data Found',
-                'details' => $sql
+                'details' => $data
             ]);
 
         } catch (Exception $ex) {
@@ -149,6 +197,94 @@ class OrgRegister extends Controller
             throw new HttpResponseException($response);
         }
     }
+
+    public function update_org(Request $request){
+        $validator = Validator::make($request->all(),[
+            'org_id' => 'required',
+            'org_type' =>'required',
+            'org_name' =>'required',
+            'org_address' => 'required',
+            'org_mobile' => 'required',
+            'org_mail' => 'required|email',
+            'org_reg_no' => 'required',
+            'org_reg_date' => 'required'
+        ]);
+
+        if($validator->passes()){
+            try {
+               
+                DB::beginTransaction();
+
+                $logo = '';
+                $org_gst = $request->input('org_gstin')=='null' ? null : $request->input('org_gstin');
+
+                if($request->hasFile('org_logo')){
+                    $image = $request->file('org_logo');
+                    $extension = strtolower($image->getClientOriginalExtension());
+                    $allowedExtensions = ['jpeg', 'jpg', 'png'];
+                    if(in_array($extension, $allowedExtensions)){
+                        // Define the directory dynamically
+                        $directory = 'logo/';
+                            
+                        // Upload and compress the image
+                        $path = $this->uploadAndCompressImage($image, 'logo',$directory);
+                        $logo = $path;
+                        // Save the path to the database or perform other actions
+                    }
+                    else{
+                        throw new Exception("Invalid File Format !!");
+                    }
+                }
+
+
+                $sql = DB::statement("Call USP_POST_ORG(?,?,?,?,?,?,?,?,?,?,?,?,@error,@message);",[2,$request->org_id,$request->org_type,$request->org_name,$request->org_address,$request->org_mobile,$request->org_mail,$request->org_reg_no,$request->org_reg_date,auth()->user()->Id,$org_gst,$logo]);
+
+                if(!$sql){
+                    throw new Exception;
+                }
+
+                $result = DB::select("Select @error As Error,@message As Message");
+                $error = $result[0]->Error;
+                $message = $result[0]->Message;
+
+                if($error<0){
+                    DB::rollBack(); 
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $message,
+                    ],200);
+                }
+                else{
+                    DB::commit();
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => 'Organisation Is Successfully Updated !!',
+                    ],200);
+                }
+
+            } catch (Exception $ex) {
+                DB::rollBack(); 
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ],400);
+    
+                throw new HttpResponseException($response);
+            }
+        }
+        else{
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ],400);
+        
+            throw new HttpResponseException($response);
+        }
+    }
+
     public function convertToObject($array) {
         $object = new stdClass();
         foreach ($array as $key => $value) {
