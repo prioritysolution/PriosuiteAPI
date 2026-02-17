@@ -219,6 +219,7 @@ Route::group([
     Route::get('/Org/ProcessDeposit/GetOperationMode',[ProcessDeposit::class,'get_operation_mode']);
     Route::get('/Org/ProcessDeposit/GetMaturInstruction',[ProcessDeposit::class,'get_mature_instruction']);
     Route::get('/Org/ProcessDeposit/GetIntPayoutMode',[ProcessDeposit::class,'get_interest_payout']);
+    Route::get('/Org/ProcessDeposit/CheckAllow',[ProcessDeposit::class,'check_allow_prd']);
     Route::get('/Org/ProcessDeposit/CheckAmount',[ProcessDeposit::class,'check_dep_amount']);
     Route::get('/Org/ProcessDeposit/CheckDuration',[ProcessDeposit::class,'check_dep_duration']);
     Route::get('/Org/ProcessDeposit/GetInttRate',[ProcessDeposit::class,'get_dep_intt_rate']);
@@ -472,6 +473,13 @@ Route::group([
 
         Route::get('/Org/ProcessApproval/Kyc/GetList',[ProcessApprovel::class,'get_apprv_list']);
         Route::put('/Org/ProcessApproval.Kyc/ApprvApplication',[ProcessApprovel::class,'process_kyc_approve']);
+
+        Route::get('/Org/ProcessApproval/Membership/GetList',[ProcessApprovel::class,'get_mem_apprv_list']);
+        Route::get('/Org/ProcessApproval/Membership/GetDtls',[ProcessApprovel::class,'get_mem_apprv_dtls']);
+
+
+
+        Route::put('/Org/ProcessApproval/Transactions/ApprvReject',[ProcessApprovel::class,'process_txn_apprv_reject']);
 
     // Approval Route End
 });
