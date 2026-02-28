@@ -204,6 +204,14 @@ Route::group([
     Route::get('/Org/MemberShip/CalculateDividend',[ProcessMembership::class,'calculate_dividend']);
     Route::post('/Org/MemberShip/PostDividend',[ProcessMembership::class,'process_dividend']);
 
+    Route::get('/Org/MemberShip/GetGrpInstData',[ProcessMembership::class,'get_grp_inst_details']);
+    Route::get('/Org/MemberShip/GetGrpDesig',[ProcessMembership::class,'get_grp_desg']);
+    Route::get('/Org/MemberShip/GetInstDesig',[ProcessMembership::class,'get_inst_desg']);
+    Route::post('/Org/MemberShip/MapGrpInstMember',[ProcessMembership::class,'process_map_grp_inst_member']);
+    Route::put('/Org/MemberShip/UpdateMapMember',[ProcessMembership::class,'process_update_map_member']);
+    Route::put('/Org/MemberShip/RemoveMapMember',[ProcessMembership::class,'process_delete_map_member']);
+    Route::get('/Org/MemberShip/GetGrpInstMember',[ProcessMembership::class,'get_grp_inst_member']);
+
     Route::get('/Org/MemberShip/GetShareLedger',[ProcessMembership::class,'process_share_ledger']);
     Route::get('/Org/MemberShip/GetMemberInfo',[ProcessMembership::class,'process_member_info']);
     Route::get('/Org/MemberShip/GetPassBookPrint',[ProcessMembership::class,'process_passbook']);
@@ -260,14 +268,16 @@ Route::group([
     // Deposit Route End Here
 
     // Loan Route Start Here
-
+    
+    Route::get('/Org/ProcessLoan/GetProdType',[ProcessLoan::class,'get_prod_type']);
     Route::get('/Org/ProcessLoan/GetMemberInfo',[ProcessLoan::class,'get_member_info']);
     Route::get('/Org/ProcessLoan/GetProduct',[ProcessLoan::class,'get_loan_product']);
+    Route::get('/Org/ProcessLoan/CheckProdEligible',[ProcessLoan::class,'check_prod_eligble']);
     Route::get('/Org/ProcessLoan/GetDuration',[ProcessLoan::class,'get_prod_duration']);
     Route::get('/Org/ProcessLoan/GetRepayMode',[ProcessLoan::class,'get_prod_repay_mode']);
     Route::get('/Org/ProcessLoan/CheckAmount',[ProcessLoan::class,'check_appl_amount']);
     Route::get('/Org/ProcessLoan/CheckDuration',[ProcessLoan::class,'check_duration']);
-    Route::get('/Org/ProcessLoan/GetInterestRate',[ProcessLoan::class,'get_interest_rate']);
+    Route::get('/Org/ProcessLoan/GetLoanPurpose',[ProcessLoan::class,'get_loan_purpose']);
     Route::get('/Org/ProcessLoan/GetEmi',[ProcessLoan::class,'get_emi_amount']);
     Route::get('/Org/ProcessLoan/EligibleLoan',[ProcessLoan::class,'chek_loan_eligible']);
     Route::post('/Org/ProcessLoan/AddApplication',[ProcessLoan::class,'process_loan_application']);
@@ -477,7 +487,9 @@ Route::group([
         Route::get('/Org/ProcessApproval/Membership/GetList',[ProcessApprovel::class,'get_mem_apprv_list']);
         Route::get('/Org/ProcessApproval/Membership/GetDtls',[ProcessApprovel::class,'get_mem_apprv_dtls']);
 
-
+        Route::get('/Org/ProcessApproval/Deposit/GetList',[ProcessApprovel::class,'get_dep_apprv_list']);
+        Route::get('/Org/ProcessApproval/Deposit/GetDetails',[ProcessApprovel::class,'get_dep_apprv_dtls']); 
+        Route::put('/Org/ProcessApproval/Deposit/ApprvReject',[ProcessApprovel::class,'process_dep_trn_apprv']);   
 
         Route::put('/Org/ProcessApproval/Transactions/ApprvReject',[ProcessApprovel::class,'process_txn_apprv_reject']);
 

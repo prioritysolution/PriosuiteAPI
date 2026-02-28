@@ -426,7 +426,8 @@ class ProcessMembership extends Controller
         }
     }
 
-    public function process_grp_update(Request $request){
+    public function process_grp_update(Request $request)
+    {
         $validator = Validator::make($request->all(), [
             'grp_id' => 'required',
             'cust_type' => 'required',
@@ -583,7 +584,8 @@ class ProcessMembership extends Controller
         }
     }
 
-    public function get_inst_update(Request $request){
+    public function get_inst_update(Request $request)
+    {
         try {
 
             $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
@@ -629,7 +631,8 @@ class ProcessMembership extends Controller
         }
     }
 
-    public function process_inst_prof_update(Request $request){
+    public function process_inst_prof_update(Request $request)
+    {
         $validator = Validator::make($request->all(), [
             'inst_id' => 'required',
             'inst_name' => 'required',
@@ -869,7 +872,7 @@ class ProcessMembership extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_GET_SHPROD_DETAILS(?,?);", [$request->type,$request->mem_no]);
+            $sql = DB::connection('coops')->select("Call USP_GET_SHPROD_DETAILS(?,?);", [$request->type, $request->mem_no]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -1711,6 +1714,361 @@ class ProcessMembership extends Controller
             $response = response()->json([
                 'message' => 'Invalid data send',
                 'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_grp_inst_details(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_GRP_INST_MEM_DTLS(?,?);", [$request->type, $request->mem_no]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+            $error = $sql[0]->Error_No;
+            $message = $sql[0]->Message;
+
+            if ($error < 0) {
+                return response()->json([
+                    'message' => 'Error Found',
+                    'details' => $message,
+                ], 200);
+            } else {
+                return response()->json([
+                    'message' => 'Data Found',
+                    'details' => $sql,
+                ], 200);
+            }
+        } catch (Exception $ex) {
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_grp_desg(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name='Member' And Option_Name='Group Designation'");
+
+            if (!$sql) {
+                throw new Exception;
+            }
+
+            return response()->json([
+                'message' => 'Success',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_inst_desg(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name='Member' And Option_Name='Inst Designation'");
+
+            if (!$sql) {
+                throw new Exception;
+            }
+
+            return response()->json([
+                'message' => 'Success',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_map_grp_inst_member(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'link_date' => 'required',
+            'parr_cust_id' => 'required',
+            'org_id' => 'required'
+        ]);
+
+        if ($validator->passes()) {
+
+            try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+                if (!$sql) {
+                    throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                DB::connection('coops')->beginTransaction();
+
+                $cash_drop_table = DB::connection('coops')->statement("Drop Temporary Table If Exists tempmapmember;");
+                $cash_create_table = DB::connection('coops')->statement("Create Temporary Table tempmapmember
+                                                                    (
+                                                                        Temp_Cust_Id			Int,
+                                                                        Temp_Deg			Int,
+                                                                        Temp_Sb             Int,
+                                                                        Temp_Rem            varchar(100)
+                                                                    );");
+                if (is_array($request->map_data)) {
+                    $cash_data = $this->convertToObject($request->map_data);
+
+                    foreach ($cash_data as $denom_data) {
+                        $meter_insert =  DB::connection('coops')->statement("Insert Into tempmapmember (Temp_Cust_Id,Temp_Deg,Temp_Sb,Temp_Rem) Values (?,?,?,?);", [$denom_data->cust_id, $denom_data->deg_cd, $denom_data->sb_id, $denom_data->rem]);
+                    }
+                }
+
+                $sql = DB::connection('coops')->select("Call USP_MAP_GRP_INST_MEMBER(?,?,?);", [$request->parr_cust_id, $request->link_date, auth()->user()->Id]);
+
+                if (!$sql) {
+                    throw new Exception;
+                }
+
+
+                $error_no = $sql[0]->Error_No;
+                $error_message = $sql[0]->Message;
+
+                if ($error_no < 0) {
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $error_message,
+                    ], 200);
+                } else {
+                    DB::connection('coops')->commit();
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => 'Member Successfully Mapped For This Group / Institution',
+                    ], 200);
+                }
+            } catch (Exception $ex) {
+                DB::connection('coops')->rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ], 400);
+
+                throw new HttpResponseException($response);
+            }
+        } else {
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_update_map_member(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'map_id' => 'required',
+            'org_id' => 'required'
+        ]);
+
+        if ($validator->passes()) {
+
+            try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+                if (!$sql) {
+                    throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                DB::connection('coops')->beginTransaction();
+
+
+                $sql = DB::connection('coops')->select("Call USP_EDIT_MAP_GRP_INST_MEMBER(?,?,?,?,?,?,?,?,?);", [$request->map_id, $request->link_date, $request->cust_id, $request->deg_id, $request->sb_id, $request->remarks, $request->with_date, auth()->user()->Id, 1]);
+
+                if (!$sql) {
+                    throw new Exception;
+                }
+
+
+                $error_no = $sql[0]->Error_No;
+                $error_message = $sql[0]->Message;
+
+                if ($error_no < 0) {
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $error_message,
+                    ], 200);
+                } else {
+                    DB::connection('coops')->commit();
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => 'Member Details Successfully Updated !!',
+                    ], 200);
+                }
+            } catch (Exception $ex) {
+                DB::connection('coops')->rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ], 400);
+
+                throw new HttpResponseException($response);
+            }
+        } else {
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_delete_map_member(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'map_id' => 'required',
+            'org_id' => 'required'
+        ]);
+
+        if ($validator->passes()) {
+
+            try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+                if (!$sql) {
+                    throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                DB::connection('coops')->beginTransaction();
+
+
+                $sql = DB::connection('coops')->select("Call USP_EDIT_MAP_GRP_INST_MEMBER(?,?,?,?,?,?,?,?,?);", [$request->map_id, $request->link_date, $request->cust_id, $request->deg_id, $request->sb_id, $request->remarks, $request->with_date, auth()->user()->Id, 2]);
+
+                if (!$sql) {
+                    throw new Exception;
+                }
+
+
+                $error_no = $sql[0]->Error_No;
+                $error_message = $sql[0]->Message;
+
+                if ($error_no < 0) {
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $error_message,
+                    ], 200);
+                } else {
+                    DB::connection('coops')->commit();
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => 'Member Successfully Removed !!',
+                    ], 200);
+                }
+            } catch (Exception $ex) {
+                DB::connection('coops')->rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ], 400);
+
+                throw new HttpResponseException($response);
+            }
+        } else {
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_grp_inst_member(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_GRP_INST_ALL_MEMBER(?);", [$request->parr_id]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+            
+        } catch (Exception $ex) {
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
             ], 400);
 
             throw new HttpResponseException($response);

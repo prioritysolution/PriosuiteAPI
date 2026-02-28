@@ -504,7 +504,7 @@ class ProcessDeposit extends Controller
                     $nom_data = $this->convertToObject($request->nom_data);
 
                     foreach ($nom_data as $nom) {
-                        $sing_insert = DB::connection('coops')->statement("Insert Into trmpnominee (Nom_Name,Nom_Rel,Nom_Add,Nom_Age,Nom_Perc) Values (?,?,?,?,?);", [$nom->nom_name, $nom->npm_rel, $nom->nom_add, $nom->nom_age, $nom->nom_perc]);
+                        $sing_insert = DB::connection('coops')->statement("Insert Into trmpnominee (Nom_Name,Nom_Rel,Nom_Add,Nom_Age,Nom_Perc) Values (?,?,?,?,?);", [$nom->nom_name, $nom->nom_rel, $nom->nom_add, $nom->nom_age, $nom->nom_perc]);
                     }
                 }
 
@@ -542,7 +542,7 @@ class ProcessDeposit extends Controller
                         throw new Exception("Invalid File Format !!");
                     }
                 }
-                
+
                 $ecs_ac_id = $request->input('ecs_ac_id') === 'null' ? null : $request->input('ecs_ac_id');
                 $pay_mode = $request->input('pay_mode') === 'null' ? null : $request->input('pay_mode');
                 $pay_amt = $request->input('pay_amt') === 'null' ? null : $request->input('pay_amt');
@@ -1263,7 +1263,6 @@ class ProcessDeposit extends Controller
             'account_id' => 'required',
             'member_id' => 'required',
             'principal_amt' => 'required',
-            'intt_amt' => 'required',
             'branch_id' => 'required',
             'fin_id' => 'required',
             'org_id' => 'required'
