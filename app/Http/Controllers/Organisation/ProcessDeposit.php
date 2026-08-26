@@ -35,8 +35,16 @@ class ProcessDeposit extends Controller
     public function get_org_prodtype(Request $request)
     {
         try {
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Id In(Select Product_Type From mst_org_deposit_product Where Id In(Select Prod_Id From map_org_deposit_product Where Org_Id=?));", [$request->org_id]);
+            $sql = DB::connection('coops')->select("Call USP_GET_DEP_PROD_TYPE();");
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -64,7 +72,16 @@ class ProcessDeposit extends Controller
     {
         try {
 
-            $sql = DB::select("Select m.Id,m.Prd_SH_Name,p.Deposit_Type From map_org_deposit_product m join mst_org_deposit_product p on p.Id=m.Prod_Id Where m.Org_Id=? And p.Product_Type=?;", [$request->org_id, $request->type]);
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_DEP_PROD(?);", [$request->type]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -89,11 +106,56 @@ class ProcessDeposit extends Controller
         }
     }
 
-    public function get_deposit_duration()
+    public function get_deposit_duration(Request $request)
     {
         try {
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name=? And Option_Name=? And Is_Active=?;", ['Deposit', 'Term', 1]);
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [4]);
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_operation_mode(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [19]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -117,39 +179,20 @@ class ProcessDeposit extends Controller
         }
     }
 
-    public function get_operation_mode()
+    public function get_mature_instruction(Request $request)
     {
         try {
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name=? And Option_Name=? And Is_Active=?;", ['Deposit', 'Operation Mode', 1]);
-
-            if (empty($sql)) {
-                // Custom validation for no data found
-                return response()->json([
-                    'message' => 'No Data Found',
-                    'details' => [],
-                ], 200);
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
             }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
 
-            return response()->json([
-                'message' => 'Data Found',
-                'details' => $sql,
-            ], 200);
-        } catch (Exception $ex) {
-            $response = response()->json([
-                'message' => 'Error Found',
-                'details' => $ex->getMessage(),
-            ], 400);
-
-            throw new HttpResponseException($response);
-        }
-    }
-
-    public function get_mature_instruction()
-    {
-        try {
-
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name=? And Option_Name=? And Is_Active=?;", ['Deposit', 'Maturity Instruction', 1]);
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [18]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -174,11 +217,20 @@ class ProcessDeposit extends Controller
         }
     }
 
-    public function get_interest_payout()
+    public function get_interest_payout(Request $request)
     {
         try {
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name=? And Option_Name=? And Is_Active=?;", ['Deposit', 'Interest Payout', 1]);
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [20]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -627,7 +679,7 @@ class ProcessDeposit extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_GET_DEP_ACCOUNT_DATA(?,?,?);", [$request->pAcct_No, $request->ptype, $request->date]);
+            $sql = DB::connection('coops')->select("Call USP_GET_DEP_ACCOUNT_DATA(?,?,?,?);", [$request->pAcct_No, $request->ptype, $request->date, $request->prod_id ?? 0]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -1012,7 +1064,7 @@ class ProcessDeposit extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_GET_CLOSE_ACCOUNT_DATA(?,?,?);", [$request->acct_no, $request->date, 1]);
+            $sql = DB::connection('coops')->select("Call USP_GET_CLOSE_ACCOUNT_DATA(?,?,?,?);", [$request->acct_no, $request->date, 1, $request->prod_id ?? 0]);
 
             if (!$sql) {
                 throw new Exception("No Data Found");
@@ -1055,7 +1107,7 @@ class ProcessDeposit extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_GET_CLOSE_ACCOUNT_DATA(?,?,?);", [$request->acct_no, $request->date, 2]);
+            $sql = DB::connection('coops')->select("Call USP_GET_CLOSE_ACCOUNT_DATA(?,?,?,?);", [$request->acct_no, $request->date, 2, $request->prod_id ?? 0]);
 
             if (!$sql) {
                 throw new Exception("No Data Found");
@@ -1075,6 +1127,46 @@ class ProcessDeposit extends Controller
                     'details' => $sql,
                 ], 200);
             }
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function calculate_closing_interest(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Select UDF_DEP_CAL_CLOSING_INTEREST(?,?,?) As Closing_Intt;", [$request->acct_id, $request->date, $request->org_id]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+            $closing_intt = $sql[0]->Closing_Intt;
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $closing_intt,
+            ], 200);
         } catch (Exception $ex) {
 
             $response = response()->json([
@@ -1300,7 +1392,7 @@ class ProcessDeposit extends Controller
                 }
 
 
-                $sql = DB::connection('coops')->statement("Call USP_ADD_DEP_MATURE(?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message);", [$request->trans_date, $request->ref_vouch, $request->account_id, $request->member_id, $request->principal_amt, $request->intt_amt, $request->bonus_amt, $request->bonus_rate, $request->sb_id, $request->bank_id, $request->fin_id, $request->branch_id, auth()->user()->Id]);
+                $sql = DB::connection('coops')->statement("Call USP_ADD_DEP_MATURE(?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message);", [$request->trans_date, $request->ref_vouch, $request->account_id, $request->member_id, $request->principal_amt, $request->intt_amt, $request->bonus_amt, $request->fine_amt,$request->bonus_rate, $request->sb_id, $request->bank_id, $request->fin_id, $request->branch_id, auth()->user()->Id]);
 
 
                 if (!$sql) {
@@ -2010,7 +2102,7 @@ class ProcessDeposit extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_RPT_GET_DEPOSIT_LEDGER(?,?,?,?);", [$request->Acct_Id, $request->form_date, $request->to_date, $request->mode]);
+            $sql = DB::connection('coops')->select("Call USP_RPT_GET_DEPOSIT_LEDGER(?,?,?);", [$request->Acct_Id, $request->form_date, $request->to_date]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -2020,10 +2112,24 @@ class ProcessDeposit extends Controller
                 ], 200);
             }
 
+
+            foreach ($sql as &$row) {
+
+                $row->Result = json_decode($row->Result, true);
+
+                if (isset($row->Result['basic_details']) && is_string($row->Result['basic_details'])) {
+                    $row->Result['basic_details'] = json_decode($row->Result['basic_details'], true);
+                }
+
+                if (isset($row->Result['transaction_details']) && is_string($row->Result['transaction_details'])) {
+                    $row->Result['transaction_details'] = json_decode($row->Result['transaction_details'], true);
+                }
+            }
+
             return response()->json([
                 'message' => 'Data Found',
-                'details' => $sql,
-            ], 200);
+                'details' => $sql
+            ]);
         } catch (Exception $ex) {
 
             $response = response()->json([
@@ -2108,8 +2214,8 @@ class ProcessDeposit extends Controller
             $trans_sl = empty($request->trans_sl) ? null : $request->trans_sl;
 
             $sql = DB::connection('coops')->statement(
-                "CALL USP_RPT_DEPOSIT_PASSBOOK(?,?,?,?,?,@error,@message,@param,@data);",
-                [$request->org_id, $request->account_no, $trans_date, $trans_sl, $request->mode]
+                "CALL USP_RPT_DEPOSIT_PASSBOOK(?,?,?,?,?,?,@error,@message,@param,@data);",
+                [$request->org_id, $request->prod_id, $request->account_no, $trans_date, $trans_sl, $request->mode]
             );
 
             if (empty($sql)) {
@@ -2124,63 +2230,8 @@ class ProcessDeposit extends Controller
             $message = $result[0]->Message;
             $param = json_decode($result[0]->Param);
             $data = json_decode($result[0]->Data);
-            $filter_data = [];
-            if (isset($data[0]->Organisation_Name)) {
 
-                if ($data[0]->dep_type === 6) {
-                    $filter_data = array_merge($filter_data, [
-                        $data[0]->Organisation_Name,
-                        $data[0]->Branch_Name,
-                        $data[0]->Product_Name,
-                        "DEPOSITOR NAME : " . $data[0]->Member_Name,
-                        "FATHER / HUSBAND NAME : " . $data[0]->Rel_Name,
-                        "ADDRESS : " . $data[0]->Address,
-                        "MOBILE NO : " . $data[0]->Mobile_No,
-                        "ACCOUNT NO : " . $data[0]->Account_No,
-                        "CIF No : " . $data[0]->Member_Code,
-                        "OPERATION MODE : " . $data[0]->Operation_Mode,
-                        "DATE OF OPENING : " . $data[0]->Opening_Date,
-                    ]);
-                }
 
-                if ($data[0]->dep_type === 7 || $data[0]->dep_type === 79) {
-                    $filter_data = array_merge($filter_data, [
-                        $data[0]->Organisation_Name,
-                        $data[0]->Branch_Name,
-                        $data[0]->Product_Name,
-                        "DEPOSITOR NAME : " . $data[0]->Member_Name,
-                        "FATHER / HUSBAND NAME : " . $data[0]->Rel_Name,
-                        "ADDRESS : " . $data[0]->Address,
-                        "MOBILE NO : " . $data[0]->Mobile_No,
-                        "ACCOUNT NO : " . $data[0]->Account_No,
-                        "CIF No : " . $data[0]->Member_Code,
-                        "OPERATION MODE : " . $data[0]->Operation_Mode,
-                        "DATE OF OPENING : " . $data[0]->Opening_Date,
-                        "ROI : " . $data[0]->Roi,
-                        "INSTALLMENT AMOUNT : " . $data[0]->Installment_Amount,
-                        "MATURITY DATE : " . $data[0]->Maturity_Date,
-                    ]);
-                }
-
-                if (!empty($data[0]->Joint_Holder_1) && !empty($data[0]->Joint_Holder_2)) {
-                    $filter_data = array_merge($filter_data, [
-                        "JOINT HOLDER NAME : " . $data[0]->Joint_Holder_1,
-                        "                  : " . $data[0]->Joint_Holder_2
-                    ]);
-                } elseif (!empty($data[0]->Joint_Holder_1)) {
-                    $filter_data = array_merge($filter_data, [
-                        "JOINT HOLDER'S NAME : " . $data[0]->Joint_Holder_1
-                    ]);
-                }
-
-                if (!empty($data[0]->Nomination)) {
-                    $filter_data = array_merge($filter_data, [
-                        "NOM. REGISTERED : " . $data[0]->Nomination
-                    ]);
-                }
-            } else {
-                $filter_data = $data;
-            }
 
             if ($error < 0) {
                 return response()->json([
@@ -2192,7 +2243,7 @@ class ProcessDeposit extends Controller
                     'message' => 'Data Found',
                     'details' => [
                         "Parameater" => $param,
-                        "Details" => $filter_data
+                        "Details" => $data
                     ],
                 ], 200);
             }
@@ -2231,7 +2282,7 @@ class ProcessDeposit extends Controller
 
                 DB::connection('coops')->beginTransaction();
 
-                $sql = DB::connection('coops')->statement("INSERT INTO log_module_passbook_print (Module_Id,Acct_Id,Last_Date,Last_Line,Last_Trans_Sl,Created_By) VALUES (?,?,?,?,?,?);", [2, $request->acct_id, $request->last_date, $request->last_line, $request->last_trans_sl, auth()->user()->Id]);
+                $sql = DB::connection('coops')->statement("INSERT INTO log_module_passbook_print (Module_Id,Acct_Id,Last_Date,Last_Line,Last_Trans_Sl,Created_By) VALUES (?,?,?,?,?,?);", [3, $request->acct_id, $request->last_date, $request->last_line, $request->last_trans_sl, auth()->user()->Id]);
 
                 if (!$sql) {
                     throw new Exception;
@@ -2382,6 +2433,422 @@ class ProcessDeposit extends Controller
                     'message' => 'Success',
                     'details' => 'Successfully Uploaded !!',
                 ], 200);
+            } catch (Exception $ex) {
+                DB::connection('coops')->rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ], 400);
+
+                throw new HttpResponseException($response);
+            }
+        } else {
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_oper_prod(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("CALL USP_GET_DEP_OPERATE_PROD(?);", [$request->screen]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function check_int_param(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("CALL USP_CHECK_DEP_INTT_CAL_DATE(?);", [$request->prod_id]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function run_intt_cal(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("CALL USP_CAL_DEP_INTEREST(?,?,?,?);", [$request->prod_id, $request->frm_date, $request->to_date, $request->branch_id]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_dep_interest(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'trans_date' => 'required',
+            'frm_date' => 'required',
+            'to_date' => 'required',
+            'prd_id' => 'required',
+            'amount' => 'required',
+            'roi' => 'required',
+            'int_data' => 'required',
+            'fin_id' => 'required',
+            'branch_id' => 'required',
+            'org_id' => 'required'
+        ]);
+
+        if ($validator->passes()) {
+
+            try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+                if (!$sql) {
+                    throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                DB::connection('coops')->beginTransaction();
+
+                $cash_drop_table = DB::connection('coops')->statement("Drop Temporary Table If Exists tempinttdata;");
+                $cash_create_table = DB::connection('coops')->statement("Create Temporary Table tempinttdata
+                                                    (
+                                                       acct_id      Int,
+                                                       int_amt      Numeric(18,2)
+                                                    );");
+                if (is_array($request->int_data)) {
+                    $cash_data = $this->convertToObject($request->int_data);
+
+                    foreach ($cash_data as $denom_data) {
+                        $meter_insert =  DB::connection('coops')->statement("Insert Into tempinttdata (acct_id,int_amt) Values (?,?);", [$denom_data->acct_id, $denom_data->int_amt]);
+                    }
+                }
+
+                $sql = DB::connection('coops')->select("Call USP_POST_DEP_INTEREST(?,?,?,?,?,?,?,?,?,?);", [$request->trans_date, $request->frm_date, $request->to_date, $request->prd_id, $request->amount, $request->roi, $request->ref_vouch, auth()->user()->Id, $request->fin_id, $request->branch_id]);
+
+
+                if (!$sql) {
+                    throw new Exception('No Data Found !!');
+                }
+
+                $error_no = $sql[0]->Error_No;
+                $error_message = $sql[0]->Message;
+
+                if ($error_no < 0) {
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $error_message,
+                    ], 200);
+                } else {
+                    DB::connection('coops')->commit();
+                    // if ($mobile <> 0 || preg_match('/^\d{10}$/', $mobile)) {
+                    //     $this->send_deposit_credit($request->org_id, $acct_no, $mobile, $trans_date, $amount, $balance);
+                    // }
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => $error_message
+                    ], 200);
+                }
+            } catch (Exception $ex) {
+                DB::connection('coops')->rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ], 400);
+
+                throw new HttpResponseException($response);
+            }
+        } else {
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_charge_type(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("CALL USP_GET_OPT_OPTIONS(?);", [33]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_charge_param(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("CALL USP_GET_DEP_DEDUCT_PARAM(?,?);", [$request->charge_id, $request->prod_id]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_charge_list(Request $request)
+    {
+        try {
+
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("CALL USP_GET_DEP_CHARGE_LIST(?,?,?,?);", [$request->charge_id, $request->prod_id, $request->date, $request->branch_id]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_charge_deduct(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'trans_date' => 'required',
+            'prd_id' => 'required',
+            'charge_id' => 'required',
+            'amount' => 'required',
+            'int_data' => 'required',
+            'fin_id' => 'required',
+            'branch_id' => 'required',
+            'org_id' => 'required'
+        ]);
+
+        if ($validator->passes()) {
+
+            try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+                if (!$sql) {
+                    throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+
+                DB::connection('coops')->beginTransaction();
+
+                $cash_drop_table = DB::connection('coops')->statement("Drop Temporary Table If Exists tempcharge;");
+                $cash_create_table = DB::connection('coops')->statement("Create Temporary Table tempcharge
+                                                    (
+                                                       Acct_Id      Int,
+                                                       Charge_Amt      Numeric(18,2)
+                                                    );");
+                if (is_array($request->int_data)) {
+                    $cash_data = $this->convertToObject($request->int_data);
+
+                    foreach ($cash_data as $denom_data) {
+                        $meter_insert =  DB::connection('coops')->statement("Insert Into tempcharge (acct_id,Charge_Amt) Values (?,?);", [$denom_data->acct_id, $denom_data->charge_amt]);
+                    }
+                }
+
+                $sql = DB::connection('coops')->select("Call USP_POST_DEP_ACCT_CHARGE(?,?,?,?,?,?,?,?);", [$request->prd_id, $request->charge_id, $request->trans_date, $request->ref_vouch, $request->amount, $request->fin_id, $request->branch_id, auth()->user()->Id]);
+
+
+                if (!$sql) {
+                    throw new Exception('No Data Found !!');
+                }
+
+                $error_no = $sql[0]->Error_No;
+                $error_message = $sql[0]->Message;
+
+                if ($error_no < 0) {
+                    DB::connection('coops')->rollBack();
+                    return response()->json([
+                        'message' => 'Error Found',
+                        'details' => $error_message,
+                    ], 200);
+                } else {
+                    DB::connection('coops')->commit();
+                    // if ($mobile <> 0 || preg_match('/^\d{10}$/', $mobile)) {
+                    //     $this->send_deposit_credit($request->org_id, $acct_no, $mobile, $trans_date, $amount, $balance);
+                    // }
+                    return response()->json([
+                        'message' => 'Success',
+                        'details' => $error_message
+                    ], 200);
+                }
             } catch (Exception $ex) {
                 DB::connection('coops')->rollBack();
                 $response = response()->json([

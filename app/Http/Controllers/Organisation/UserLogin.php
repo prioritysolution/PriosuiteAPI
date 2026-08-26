@@ -68,16 +68,17 @@ class UserLogin extends Controller
         if ($validator->passes()) {
             try {
                 DB::beginTransaction();
-                $sql = DB::statement("Call USP_PUSH_ORG_USER_LOGIN (?,?,?,?,?,@user_name,@error,@message,@user_pass,@org_id,@org_name,@org_branch,@branch_name,@org_add,@org_reg,@branch_add,@org_logo,@is_denom,@fin_id,@fin_year,@fin_start,@fin_end,@fin_acct);", [$request->email, $request->password, $request->year_id, $request->user_device, $request->user_ip]);
+                $sql = DB::statement("Call USP_PUSH_ORG_USER_LOGIN (?,?,?,?,@user_name,@error,@message,@user_pass,@org_id,@org_name,@org_branch,@branch_name,@org_add,@org_reg,@branch_add,@org_logo,@is_denom,@fin_id,@fin_year,@fin_start,@fin_end,@fin_acct,@user_type,@is_open);", [$request->email, $request->year_id, $request->user_device, $request->user_ip]);
 
                 if (!$sql) {
                     throw new Exception;
                 }
-                $response = DB::select("Select @user_name As User_Name,@error As Error_No,@message As Message,@user_pass As User_Pass,@org_id As Org_Id,@org_name As org_name,@org_branch As Branch_Id,@branch_name As Branch_Name,@org_add As Address,@org_reg As reg_no,@branch_add Branch_Add,@org_logo As Logo,@is_denom As Denom");
+                $response = DB::select("Select @user_name As User_Name,@error As Error_No,@message As Message,@user_pass As User_Pass,@org_id As Org_Id,@org_name As org_name,@org_branch As Branch_Id,@branch_name As Branch_Name,@org_add As Address,@org_reg As reg_no,@branch_add Branch_Add,@org_logo As Logo,@is_denom As Denom,@user_type dash_type,@fin_start As start_date,@fin_end As end_date,@is_open is_open");
                 $error_No = $response[0]->Error_No;
                 $message = $response[0]->Message;
                 $org_id = $response[0]->Org_Id;
                 $user_Name = $response[0]->User_Name;
+                $user_pass = $response[0]->User_Pass;
                 $org_Name = $response[0]->org_name;
                 $org_branch = $response[0]->Branch_Id;
                 $org_branch_name = $response[0]->Branch_Name;
@@ -86,6 +87,10 @@ class UserLogin extends Controller
                 $br_add = $response[0]->Branch_Add;
                 $org_logo = $this->getUrl(0, $response[0]->Logo);
                 $is_Denom = $response[0]->Denom;
+                $dash_type = $response[0]->dash_type;
+                $fin_start = $response[0]->start_date;
+                $fin_end = $response[0]->end_date;
+                $is_open = $response[0]->is_open;
 
                 if ($error_No < 0) {
                     DB::rollBack();
@@ -97,23 +102,37 @@ class UserLogin extends Controller
                     return $response;
                 } else {
 
-                    DB::commit();
-                    $user = OrgUser::where("User_Mail", $request->email)->first();
-                    $token = $user->CreateToken("UserAuthAPI")->plainTextToken;
-                    return response()->json([
-                        'message' => 'Login Successful',
-                        'token' => $token,
-                        'User_Name' => $user_Name,
-                        'org_id' => $org_id,
-                        'org_name' => $org_Name,
-                        'branch_id' => $org_branch,
-                        'branch_name' => $org_branch_name,
-                        'org_add' => $org_add,
-                        'branch_add' => $br_add,
-                        'org_reg' => $reg_no,
-                        'Logo' => $org_logo,
-                        'Is_Denom' => $is_Denom
-                    ], 200);
+                    if (Hash::check($request->password, $user_pass)) {
+                        DB::commit();
+                        $user = OrgUser::where("User_Mail", $request->email)->first();
+                        $token = $user->CreateToken("UserAuthAPI")->plainTextToken;
+                        return response()->json([
+                            'message' => 'Login Successful',
+                            'token' => $token,
+                            'User_Name' => $user_Name,
+                            'org_id' => $org_id,
+                            'org_name' => $org_Name,
+                            'branch_id' => $org_branch,
+                            'branch_name' => $org_branch_name,
+                            'org_add' => $org_add,
+                            'branch_add' => $br_add,
+                            'org_reg' => $reg_no,
+                            'Logo' => $org_logo,
+                            'Is_Denom' => $is_Denom,
+                            'Is_Main_Dash' => $dash_type,
+                            'is_open' => $is_open,
+                            'fin_start_date' => $fin_start,
+                            'fin_end_date' => $fin_end,
+                            'is_pass_header' => 1
+                        ], 200);
+                    } else {
+                        $response = response()->json([
+                            'message' => 'Error Found',
+                            'details' => 'Invalid Password Entred !!',
+                        ], 200);
+
+                        return $response;
+                    }
                 }
             } catch (Exception $ex) {
                 DB::rollBack();
@@ -168,7 +187,15 @@ class UserLogin extends Controller
     public function get_dashboard(Request $request)
     {
         try {
-            $result = DB::select("CALL USP_GET_ORG_USER_DASHBOARD(?, ?);", [$request->org_id, auth()->user()->Id]);
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+            $result = DB::connection('coops')->select("CALL USP_GET_ORG_USER_DASHBOARD(?, ?);", [$request->org_id, auth()->user()->Id]);
 
             if (empty($result)) {
                 // Custom validation for no data found
@@ -904,7 +931,7 @@ class UserLogin extends Controller
                         'message' => 'Error',
                         'details' => $message,
                         'data' => ['Beg_Id' => $beg_id, 'Last_Date' => $lst_date]
-                    ], 400);
+                    ], 200);
                 }
 
                 return response()->json([
@@ -976,7 +1003,7 @@ class UserLogin extends Controller
                 return response()->json([
                     'message' => 'Success',
                     'details' => 'Welcome To EziCBS !!',
-                    'data' => ["Beg_Id"=>$beg_id,"Beg_Date" => $beg_date]
+                    'data' => ["Beg_Id" => $beg_id, "Beg_Date" => $beg_date]
                 ], 200);
             } catch (Exception $ex) {
                 DB::connection('coops')->rollBack();
@@ -989,6 +1016,118 @@ class UserLogin extends Controller
             }
         } else {
 
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_update_daybegin(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'org_id' => 'required',
+            'year_id' => 'required',
+            'branch_id' => 'required',
+            'date' => 'required',
+        ]);
+
+        if ($validator->passes()) {
+
+            try {
+
+                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+                if (!$sql) {
+                    throw new Exception;
+                }
+                $org_schema = $sql[0]->db;
+                $db = Config::get('database.connections.mysql');
+                $db['database'] = $org_schema;
+                config()->set('database.connections.coops', $db);
+                DB::connection('coops')->beginTransaction();
+
+                $sql = DB::connection('coops')->statement("Call USP_UPDATE_DAY_BEGIN(?,?,?);", [$request->date, $request->branch_id, $request->year_id]);
+
+                if (!$sql) {
+                    throw new Exception("Sql Error");
+                }
+
+                DB::connection('coops')->commit();
+                return response()->json([
+                    'message' => 'Success',
+                    'details' => $request->date
+                ], 200);
+            } catch (Exception $ex) {
+                DB::connection('coops')->rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ], 400);
+
+                throw new HttpResponseException($response);
+            }
+        } else {
+
+            $errors = $validator->errors();
+
+            $response = response()->json([
+                'message' => 'Invalid data send',
+                'details' => $errors->messages(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function process_check_password(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'password' => 'required|string',
+        ]);
+
+        if ($validator->passes()) {
+            try {
+                DB::beginTransaction();
+
+
+
+                $response = DB::select("Call USP_GET_USER_PASS(?)", [auth()->user()->Id]);
+                if (!$response) {
+                    throw new Exception;
+                }
+
+                $user_pass = $response[0]->User_Pass;
+
+
+                if (!Hash::check($request->password, $user_pass)) {
+                    $response = response()->json([
+                        'message' => 'Error Found',
+                        'details' => 'Invalid Password Entred !!',
+                    ], 200);
+
+                    return $response;
+                } else {
+                    $response = response()->json([
+                        'message' => 'Success',
+                        'details' => 'Password Verified Successfully !!',
+                    ], 200);
+
+                    return $response;
+                }
+            } catch (Exception $ex) {
+                DB::rollBack();
+                $response = response()->json([
+                    'message' => 'Error Found',
+                    'details' => $ex->getMessage(),
+                ], 400);
+
+                throw new HttpResponseException($response);
+            }
+        } else {
             $errors = $validator->errors();
 
             $response = response()->json([

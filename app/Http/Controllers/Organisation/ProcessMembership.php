@@ -29,11 +29,20 @@ class ProcessMembership extends Controller
         return $object;
     }
 
-    public function get_mem_type()
+    public function get_mem_type(Request $request)
     {
         try {
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Id In (132,133,134,137)");
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(27);");
 
             if (!$sql) {
                 throw new Exception;
@@ -70,9 +79,6 @@ class ProcessMembership extends Controller
             'mem_state' => 'required',
             'mem_dist' => 'required',
             'mem_block' => 'required',
-            'mem_village' => 'required',
-            'mem_police' => 'required',
-            'mem_post' => 'required',
             'branch_id' => 'required',
             'org_id' => 'required'
         ]);
@@ -208,9 +214,6 @@ class ProcessMembership extends Controller
             'mem_state' => 'required',
             'mem_dist' => 'required',
             'mem_block' => 'required',
-            'mem_village' => 'required',
-            'mem_police' => 'required',
-            'mem_post' => 'required',
             'org_id' => 'required'
         ]);
 
@@ -275,11 +278,20 @@ class ProcessMembership extends Controller
         }
     }
 
-    public function get_grp_type()
+    public function get_grp_type(Request $request)
     {
         try {
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Id In (135,146)");
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(27);");
 
             if (!$sql) {
                 throw new Exception;
@@ -310,9 +322,6 @@ class ProcessMembership extends Controller
             'grp_state' => 'required',
             'grp_dist' => 'required',
             'grp_block' => 'required',
-            'grp_village' => 'required',
-            'grp_police' => 'required',
-            'grp_post' => 'required',
             'grp_ben' => 'required',
             'branch_id' => 'required',
             'org_id' => 'required'
@@ -437,9 +446,6 @@ class ProcessMembership extends Controller
             'grp_state' => 'required',
             'grp_dist' => 'required',
             'grp_block' => 'required',
-            'grp_village' => 'required',
-            'grp_police' => 'required',
-            'grp_post' => 'required',
             'grp_ben' => 'required',
             'branch_id' => 'required',
             'org_id' => 'required'
@@ -515,10 +521,8 @@ class ProcessMembership extends Controller
             'inst_state' => 'required',
             'inst_dist' => 'required',
             'inst_block' => 'required',
-            'inst_village' => 'required',
-            'inst_police' => 'required',
-            'inst_post' => 'required',
             'inst_ben' => 'required',
+            'doc_no' => 'required',
             'branch_id' => 'required',
             'org_id' => 'required'
         ]);
@@ -538,7 +542,7 @@ class ProcessMembership extends Controller
 
                 DB::connection('coops')->beginTransaction();
 
-                $sql = DB::connection('coops')->statement("Call USP_ADD_EDIT_INSTITUTION(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message,@member_name,@mem_mob,@memcode);", [null, $request->inst_no, $request->inst_name, $request->inst_dob, $request->inst_ben, $request->inst_mob, $request->inst_add, $request->inst_state, $request->inst_dist, $request->inst_block, $request->inst_village, $request->inst_police, $request->inst_post, $request->branch_id, auth()->user()->Id, 1]);
+                $sql = DB::connection('coops')->statement("Call USP_ADD_EDIT_INSTITUTION(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message,@member_name,@mem_mob,@memcode);", [null, $request->inst_no, $request->inst_name, $request->inst_dob, $request->inst_ben, $request->inst_mob, $request->inst_add, $request->inst_state, $request->inst_dist, $request->inst_block, $request->inst_village, $request->inst_police, $request->inst_post, $request->doc_no, $request->branch_id, auth()->user()->Id, 1]);
 
                 if (!$sql) {
                     throw new Exception;
@@ -641,10 +645,8 @@ class ProcessMembership extends Controller
             'inst_state' => 'required',
             'inst_dist' => 'required',
             'inst_block' => 'required',
-            'inst_village' => 'required',
-            'inst_police' => 'required',
-            'inst_post' => 'required',
             'inst_ben' => 'required',
+            'doc_no' => 'required',
             'branch_id' => 'required',
             'org_id' => 'required'
         ]);
@@ -664,7 +666,7 @@ class ProcessMembership extends Controller
 
                 DB::connection('coops')->beginTransaction();
 
-                $sql = DB::connection('coops')->statement("Call USP_ADD_EDIT_INSTITUTION(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message,@member_name,@mem_mob,@memcode);", [$request->inst_id, $request->inst_no, $request->inst_name, $request->inst_dob, $request->inst_ben, $request->inst_mob, $request->inst_add, $request->inst_state, $request->inst_dist, $request->inst_block, $request->inst_village, $request->inst_police, $request->inst_post, $request->branch_id, auth()->user()->Id, 2]);
+                $sql = DB::connection('coops')->statement("Call USP_ADD_EDIT_INSTITUTION(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message,@member_name,@mem_mob,@memcode);", [$request->inst_id, $request->inst_no, $request->inst_name, $request->inst_dob, $request->inst_ben, $request->inst_mob, $request->inst_add, $request->inst_state, $request->inst_dist, $request->inst_block, $request->inst_village, $request->inst_police, $request->inst_post, $request->doc_no, $request->branch_id, auth()->user()->Id, 2]);
 
                 if (!$sql) {
                     throw new Exception;
@@ -1338,7 +1340,7 @@ class ProcessMembership extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_RPT_SHARE_LEDGER(?,?,?,?);", [$request->Acct_Id, $request->form_date, $request->to_date, $request->mode]);
+            $sql = DB::connection('coops')->select("Call USP_RPT_SHARE_LEDGER(?,?,?);", [$request->Acct_Id, $request->form_date, $request->to_date]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -1348,10 +1350,25 @@ class ProcessMembership extends Controller
                 ], 200);
             }
 
+
+            foreach ($sql as &$row) {
+
+                $row->Result = json_decode($row->Result, true);
+
+                if (isset($row->Result['basic_details']) && is_string($row->Result['basic_details'])) {
+                    $row->Result['basic_details'] = json_decode($row->Result['basic_details'], true);
+                }
+
+                if (isset($row->Result['transaction_details']) && is_string($row->Result['transaction_details'])) {
+                    $row->Result['transaction_details'] = json_decode($row->Result['transaction_details'], true);
+                }
+            }
+
             return response()->json([
                 'message' => 'Data Found',
-                'details' => $sql,
-            ], 200);
+                'details' => $sql
+            ]);
+     
         } catch (Exception $ex) {
 
             $response = response()->json([
@@ -1771,7 +1788,16 @@ class ProcessMembership extends Controller
     {
         try {
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name='Member' And Option_Name='Group Designation'");
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [29]);
 
             if (!$sql) {
                 throw new Exception;
@@ -1796,7 +1822,16 @@ class ProcessMembership extends Controller
     {
         try {
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name='Member' And Option_Name='Inst Designation'");
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [30]);
 
             if (!$sql) {
                 throw new Exception;
@@ -2064,7 +2099,6 @@ class ProcessMembership extends Controller
                 'message' => 'Data Found',
                 'details' => $sql,
             ], 200);
-            
         } catch (Exception $ex) {
             $response = response()->json([
                 'message' => 'Error Found',

@@ -24,6 +24,7 @@ use App\Http\Controllers\Organisation\ProcessModuleReport;
 use App\Http\Controllers\Organisation\ProcessVoucherEntry;
 use App\Http\Controllers\Organisation\ProcessRectify;
 use App\Http\Controllers\Organisation\ProcessApprovel;
+use App\Http\Controllers\Organisation\ProcessTrading;
 // user Controller end here
 
 /*
@@ -92,7 +93,6 @@ Route::group([
     Route::get('/OrgSetup/LoanProduct/GetGraceOn',[OrgRegister::class,'get_loan_greace_type']);
     Route::get('/OrgSetup/LoanProduct/GetDepositProd/{org_id}',[OrgRegister::class,'get_orgwise_deposit_prod']);
     Route::post('/OrgSetup/LoanProduct/MapProduct',[OrgRegister::class,'process_org_loan_product']);
-    Route::get('/OrgSetup/GetMemberType',[OrgRegister::class,'get_member_type']);
     Route::get('/OrgSetup/GetMemberGL/{type_name}',[OrgRegister::class,'get_admission_gl']);
     Route::post('/OrgSetup/AddShareProduct',[OrgRegister::class,'process_share_product']);
 });
@@ -127,6 +127,8 @@ Route::group([
     Route::post('/Org/MapUserModule',[UserLogin::class,'process_map_user_module']);
     Route::put('/Org/CheckFinYear',[UserLogin::class,'process_check_year']);
     Route::post('/Org/User/ProcessLogOut',[UserLogin::class,'process_logout']);
+    Route::put('/Org/UpdateDayBegin',[UserLogin::class,'process_update_daybegin']);
+    Route::post('/Org/ProcessCheckPassword',[UserLogin::class,'process_check_password']);
 
     // login route end here
 
@@ -242,6 +244,7 @@ Route::group([
     Route::get('/Org/ProcessDeposit/GetSpecimen',[ProcessDeposit::class,'get_specimen']);
     Route::get('/Org/ProcessDeposit/GetCloseData',[ProcessDeposit::class,'get_close_acct_Data']);
     Route::get('/Org/ProcessDeposit/GetMatureData',[ProcessDeposit::class,'get_mature_data']);
+    Route::get('/Org/ProcessDeposit/CalClosingInterest',[ProcessDeposit::class,'calculate_closing_interest']);
     Route::post('/Org/ProcessDeposit/PostCloseAccount',[ProcessDeposit::class,'process_close_account']);
     Route::get('/Org/ProcessDeposit/CalMatureInterest',[ProcessDeposit::class,'calculate_mature_interest']);
     Route::get('/Org/ProcessDeposit/CalBonusInterest',[ProcessDeposit::class,'calculate_bonus_intt']);
@@ -259,6 +262,14 @@ Route::group([
     Route::get('/Org/ProcessDeposit/GetStatusAcctData',[ProcessDeposit::class,'get_acct_sts_data']);
     Route::put('/Org/ProcessDeposit/UpdateAcctStatus',[ProcessDeposit::class,'update_acct_status']);
     Route::get('/Org/ProcessDeposit/GetAcctStatus',[ProcessDeposit::class,'get_status_option']);
+    Route::get('/Org/ProcessDeposit/GetOperateProduct',[ProcessDeposit::class,'get_oper_prod']);
+    Route::get('/Org/ProcessDeposit/Interest/CheckParam',[ProcessDeposit::class,'check_int_param']);
+    Route::get('/Org/ProcessDeposit/Interest/RunProcess',[ProcessDeposit::class,'run_intt_cal']);
+    Route::post('/Org/ProcessDeposit/Interest/PostLedger',[ProcessDeposit::class,'process_dep_interest']);
+    Route::get('/Org/ProcessDeposit/Charge/GetType',[ProcessDeposit::class,'get_charge_type']);
+    Route::get('/Org/ProcessDeposit/Charge/GetParam',[ProcessDeposit::class,'get_charge_param']);
+    Route::get('/Org/ProcessDeposit/Charge/GetList',[ProcessDeposit::class,'get_charge_list']);
+    Route::post('/Org/ProcessDeposit/Charge/PostLedger',[ProcessDeposit::class,'process_charge_deduct']);
 
     Route::get('/Org/ProcessDeposit/GetLedger',[ProcessDeposit::class,'process_ledger']);
     Route::get('/Org/ProcessDeposit/GetPassBookPrint',[ProcessDeposit::class,'process_passbook']);
@@ -280,6 +291,10 @@ Route::group([
     Route::get('/Org/ProcessLoan/GetLoanPurpose',[ProcessLoan::class,'get_loan_purpose']);
     Route::get('/Org/ProcessLoan/GetEmi',[ProcessLoan::class,'get_emi_amount']);
     Route::get('/Org/ProcessLoan/EligibleLoan',[ProcessLoan::class,'chek_loan_eligible']);
+    Route::get('/Org/ProcessLoan/CheckLoanSecurity',[ProcessLoan::class,'get_secure_prod_list']);
+    Route::get('/Org/ProcessLoan/GetLoanSecurityProd',[ProcessLoan::class,'get_loan_sec_prod']);
+    Route::get('/Org/ProcessLoan/GetSecurityType',[ProcessLoan::class,'get_security_type']);
+    Route::get('/Org/ProcessLoan/GetDeductionList',[ProcessLoan::class,'get_ln_ded_list']);
     Route::post('/Org/ProcessLoan/AddApplication',[ProcessLoan::class,'process_loan_application']);
     Route::get('/Org/ProcessLoan/GetDisbList',[ProcessLoan::class,'get_pending_disb_list']);
     Route::get('/Org/ProcessLoan/SearchAccount',[ProcessLoan::class,'search_account']);
@@ -289,8 +304,7 @@ Route::group([
     Route::post('/Org/ProcessLoan/DisburseLoan',[ProcessLoan::class,'process_loan_disburse']);
     Route::get('/Org/ProcessLoan/GetRepayData',[ProcessLoan::class,'get_repay_data']);
     Route::post('/Org/ProcessLoan/PostRepay',[ProcessLoan::class,'process_loan_repayment']);
-    Route::get('/Org/ProcessLoan/CheckLoanSecurity',[ProcessLoan::class,'get_secure_prod_list']);
-    Route::get('/Org/ProcessLoan/GetLoanSecurityProd',[ProcessLoan::class,'get_loan_sec_prod']);
+    
     Route::get('/Org/ProcessLoan/GetLoanGurrSec',[ProcessLoan::class,'get_loan_gur_sec']);
     Route::post('/Org/ProcessLoan/ReleaseGurantor',[ProcessLoan::class,'release_gurantor']);
 
@@ -305,6 +319,7 @@ Route::group([
     Route::get('/Org/ProcessBankAccount/GetAccountType',[ProcessBankAccount::class,'get_account_type']);
     Route::get('/Org/ProcessBankAccount/GetGl',[ProcessBankAccount::class,'get_bank_gl']);
     Route::post('/Org/ProcessBankAccount/AddAccount',[ProcessBankAccount::class,'process_bank_account']);
+    Route::put('/Org/ProcessBankAccount/UpdateAccount',[ProcessBankAccount::class,'process_update_bank_account']);
     Route::get('/Org/ProcessBankAccount/GetAccount',[ProcessBankAccount::class,'get_bank_account']);
     Route::get('/Org/ProcessBankAccount/GetBalance',[ProcessBankAccount::class,'get_bank_balance']);
     Route::post('/Org/ProcessBankAccount/Deposit',[ProcessBankAccount::class,'process_bank_deposit']);
@@ -318,7 +333,14 @@ Route::group([
 
     // Voucher Entry Route Start Here
 
+    Route::get('/Org/ProcessVoucherEntry/GetAcctType',[ProcessVoucherEntry::class,'get_acct_type']);
+    Route::get('/Org/ProcessVoucherEntry/GetMainHead',[ProcessVoucherEntry::class,'get_main_head']);
+    Route::get('/Org/ProcessVoucherEntry/GetSubHead',[ProcessVoucherEntry::class,'get_sub_head']);
+    Route::get('/Org/ProcessVoucherEntry/SearchLedger',[ProcessVoucherEntry::class,'search_ledger']);
+
+    Route::get('/Org/ProcessVoucherEntry/GetSubHead',[ProcessVoucherEntry::class,'get_head_list']);
     Route::get('/Org/ProcessVoucherEntry/GetLedgerList',[ProcessVoucherEntry::class,'get_ledger_list']);
+    Route::get('/Org/ProcessVoucherEntry/GetLedger',[ProcessVoucherEntry::class,'get_ledger']);
     Route::get('/Org/ProcessVoucherEntry/GetSubLedger',[ProcessVoucherEntry::class,'get_sub_ledger_list']);
     Route::get('/Org/ProcessVoucherEntry/GetSubLedgerBalance',[ProcessVoucherEntry::class,'get_subledger_balance']);
     Route::post('/Org/ProcessVoucherEntry/PostVoucher',[ProcessVoucherEntry::class,'process_voucher_posting']);
@@ -332,6 +354,7 @@ Route::group([
 
     Route::get('/Org/ProcessInvestment/GetAccountType',[ProcessInvestment::class,'get_account_type']);
     Route::get('/Org/ProcessInvestment/GetInvestType',[ProcessInvestment::class,'get_invest_type']);
+    Route::get('/Org/ProcessInvestment/GetDuration',[ProcessInvestment::class,'get_invest_duration']);
     Route::get('/Org/ProcessInvestment/GetInterestType',[ProcessInvestment::class,'get_interest_type']);
     Route::get('/Org/ProcessInvestment/CalMatureValue',[ProcessInvestment::class,'calculate_mature_val']);
     Route::get('/Org/ProcessInvestment/GetLedger',[ProcessInvestment::class,'get_invest_ledger']);
@@ -363,7 +386,7 @@ Route::group([
 
     // Borrowings Route End Here
 
-    // Openoing Entry Route Start Here
+    // Opening Entry Route Start Here
 
     Route::post('/Org/ProcessOpening/Membership',[ProcessOpening::class,'process_opn_membership']);
     Route::post('/Org/ProcessOpening/DepositAccount',[ProcessOpening::class,'process_deposit_account']);
@@ -404,6 +427,7 @@ Route::group([
     // Modulewise Report Route Start Here
 
     // share
+    Route::get('/OrgSetup/GetMemberType',[ProcessModuleReport::class,'get_member_type']);
     Route::get('/Org/ProcessModuleReport/Membership/GetReportType',[ProcessModuleReport::class,'get_mem_report_type']);
     Route::get('/Org/ProcessModuleReport/Membership/MemberRegister',[ProcessModuleReport::class,'process_member_register']);
     Route::get('/Org/ProcessModuleReport/Membership/TransRegister',[ProcessModuleReport::class,'process_member_trans_register']);
@@ -427,6 +451,7 @@ Route::group([
     // deposit end
 
     // Loan Start
+    Route::get('/Org/ProcessModuleReport/Loan/GetProduct',[ProcessModuleReport::class,'get_loan_product']);
     Route::get('/Org/ProcessModuleReport/Loan/GetReportType',[ProcessModuleReport::class,'get_ln_report_type']);
     Route::get('/Org/ProcessModuleReport/Loan/GetDisburseRegister',[ProcessModuleReport::class,'process_ln_disb_register']);
     Route::get('/Org/ProcessModuleReport/Loan/GetRepayRegister',[ProcessModuleReport::class,'process_ln_repay_register']);
@@ -493,7 +518,70 @@ Route::group([
 
         Route::put('/Org/ProcessApproval/Transactions/ApprvReject',[ProcessApprovel::class,'process_txn_apprv_reject']);
 
+        // Banking
+        Route::get('/Org/ProcessApproval/Banking/GetList',[ProcessApprovel::class,'get_bank_apprv_list']);
+        Route::get('/Org/ProcessApproval/Banking/GetDetails',[ProcessApprovel::class,'get_bank_apprv_dtls']);
+        Route::put('/Org/ProcessApproval/Banking/ApprvReject',[ProcessApprovel::class,'process_bank_trn_apprv']);
+
+        // Investment
+        Route::get('/Org/ProcessApproval/Investment/GetList',[ProcessApprovel::class,'get_invest_apprv_list']);
+        Route::get('/Org/ProcessApproval/Investment/GetDetails',[ProcessApprovel::class,'get_invest_apprv_dtls']);
+        Route::put('/Org/ProcessApproval/Investment/ApprvReject',[ProcessApprovel::class,'process_invest_trn_apprv']);
+
+        // Borrowings
+        Route::get('/Org/ProcessApproval/Borrowings/GetList',[ProcessApprovel::class,'get_borrow_apprv_list']);
+        Route::put('/Org/ProcessApproval/Borrowings/ApprvReject',[ProcessApprovel::class,'process_borrow_trn_apprv']);
+
+        // Voucher
+        Route::get('/Org/ProcessApproval/Voucher/GetList',[ProcessApprovel::class,'get_vouch_apprv_list']);
+        Route::get('/Org/ProcessApproval/Voucher/GetDetails',[ProcessApprovel::class,'get_vouc_detsils']);
+
+        // Loan
+        Route::get('/Org/ProcessApproval/Loan/GetList',[ProcessApprovel::class,'get_loan_apprv_list']);
+        Route::get('/Org/ProcessApproval/Loan/GetDetails',[ProcessApprovel::class,'get_loan_apprv_dtls']);
+        Route::put('/Org/ProcessApproval/Loan/ApprvReject',[ProcessApprovel::class,'process_loan_trn_apprv']);
     // Approval Route End
+
+
+
+
+    // Trading Route Start Here
+
+    // master setup
+    Route::post('/Org/Trading/AddItemUnit',[ProcessTrading::class,'process_add_item_unit']);
+    Route::get('/Org/Trading/GetItemUnit',[ProcessTrading::class,'get_item_unit']);
+    Route::put('/Org/Trading/UpdateItemUnit',[ProcessTrading::class,'process_update_item_unit']);
+    Route::post('/Org/Trading/AddItemBrand',[ProcessTrading::class,'process_add_item_brand']);
+    Route::get('/Org/Trading/GetItemBrand',[ProcessTrading::class,'get_item_brand']);
+    Route::put('/Org/Trading/UpdateItemBrand',[ProcessTrading::class,'process_update_item_brand']);
+    Route::post('/Org/Trading/AddItemCategory',[ProcessTrading::class,'process_add_item_category']);
+    Route::get('/Org/Trading/GetItemCategory',[ProcessTrading::class,'get_item_category']);
+    Route::put('/Org/Trading/UpdateItemCategory',[ProcessTrading::class,'process_update_item_category']);
+    Route::post('/Org/Trading/AddItemSubCategory',[ProcessTrading::class,'process_add_item_subcategory']);
+    Route::get('/Org/Trading/GetItemSubCategory',[ProcessTrading::class,'get_item_subcategory']);
+    Route::put('/Org/Trading/UpdateItemSubCategory',[ProcessTrading::class,'process_update_item_subcategory']);
+    Route::post('/Org/Trading/AddItemWhareHouse',[ProcessTrading::class,'process_add_item_warehouse']);
+    Route::get('/Org/Trading/GetItemWhareHouse',[ProcessTrading::class,'get_item_warehouse']);
+    Route::put('/Org/Trading/UpdateItemWhareHouse',[ProcessTrading::class,'process_update_item_warehouse']);
+    Route::get('/Org/Trading/GetPartyType',[ProcessTrading::class,'get_party_type']);
+    Route::post('/Org/Trading/AddTradingParty',[ProcessTrading::class,'process_add_trading_party']);
+    Route::get('/Org/Trading/GetTradingParty',[ProcessTrading::class,'get_trading_party']);
+    Route::put('/Org/Trading/UpdateTradingParty',[ProcessTrading::class,'process_update_trading_party']);
+    Route::post('/Org/Trading/AddItemGSTHSN',[ProcessTrading::class,'process_add_item_gst_hsn']);
+    Route::get('/Org/Trading/GetItemGSTHSN',[ProcessTrading::class,'get_item_gst_hsn']);
+    Route::put('/Org/Trading/UpdateItemGSTHSN',[ProcessTrading::class,'process_update_item_gst_hsn']);
+    Route::get('/Org/Trading/GetItemCatwiseSubCat',[ProcessTrading::class,'get_item_catwise_subcat']);
+    Route::get('/Org/Trading/GetItemSaleLedger',[ProcessTrading::class,'get_item_sale_ledger']);
+    Route::get('/Org/Trading/GetItemPurchaseLedger',[ProcessTrading::class,'get_item_purchase_ledger']);
+    Route::post('/Org/Trading/AddItem',[ProcessTrading::class,'process_add_item']);
+    Route::get('/Org/Trading/GetItem',[ProcessTrading::class,'get_item_list']);
+    Route::put('/Org/Trading/UpdateItem',[ProcessTrading::class,'process_update_item']);
+    Route::get('/Org/Trading/GetItemwiseUnit',[ProcessTrading::class,'get_itemwise_unit']);
+    Route::post('/Org/Trading/PushItemOpeningSTock',[ProcessTrading::class,'process_push_item_opening_stock']);
+    Route::get('/Org/Trading/GetTypewiseParty',[ProcessTrading::class,'get_typewise_party']);
+    Route::post('/Org/Trading/AddChalan',[ProcessTrading::class,'process_add_chalan']);
+    Route::get('/Org/Trading/GetChalan',[ProcessTrading::class,'get_chalan_list']);
+    Route::put('/Org/Trading/UpdateChalan',[ProcessTrading::class,'process_update_chalan']);
 });
 
 // user route end here

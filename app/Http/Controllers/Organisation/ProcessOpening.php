@@ -13,7 +13,7 @@ use App\Traits\SpecimenUpload;
 use Exception;
 use Session;
 use Storage;
-use DB;
+use Illuminate\Support\Facades\DB;
 use \stdClass;
 
 class ProcessOpening extends Controller

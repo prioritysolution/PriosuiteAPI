@@ -31,11 +31,19 @@ class ProcessLoan extends Controller
         return $object;
     }
 
-    public function get_prod_type()
+    public function get_prod_type(Request $request)
     {
         try {
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
 
-            $sql = DB::select("Select Id,Option_Value From mst_org_product_parameater Where Module_Name=? And Option_Name=?", ['Loan', 'Finance Type']);
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [31]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -44,6 +52,7 @@ class ProcessLoan extends Controller
                     'details' => [],
                 ], 200);
             }
+
 
             return response()->json([
                 'message' => 'Data Found',
@@ -109,8 +118,16 @@ class ProcessLoan extends Controller
     public function get_loan_product(Request $request)
     {
         try {
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
 
-            $sql = DB::select("Select Id,Prod_Sh_Name,Loan_Type,Roi From map_org_loan_product Where org_Id=? And Finance_Type=?;", [$request->org_id, $request->prod_type]);
+            $sql = DB::connection('coops')->select("Call USP_GET_LOAN_PRODUCT(?);", [$request->prod_type]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -119,6 +136,7 @@ class ProcessLoan extends Controller
                     'details' => [],
                 ], 200);
             }
+
 
             return response()->json([
                 'message' => 'Data Found',
@@ -440,8 +458,16 @@ class ProcessLoan extends Controller
     public function get_loan_purpose(Request $request)
     {
         try {
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
 
-            $sql = DB::select("Select Id,Purpose_Name From mst_org_loan_purpose;");
+            $sql = DB::connection('coops')->select("Call USP_GET_LOAN_PURPOSE();");
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -450,6 +476,81 @@ class ProcessLoan extends Controller
                     'details' => [],
                 ], 200);
             }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_security_type(Request $request)
+    {
+        try {
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_OPT_OPTIONS(?);", [37]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
+        } catch (Exception $ex) {
+            $response = response()->json([
+                'message' => 'Error Found',
+                'details' => $ex->getMessage(),
+            ], 400);
+
+            throw new HttpResponseException($response);
+        }
+    }
+
+    public function get_ln_ded_list(Request $request)
+    {
+        try {
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
+            if (!$sql) {
+                throw new Exception;
+            }
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
+
+            $sql = DB::connection('coops')->select("Call USP_GET_LOAN_DED_LIST(?,?,?,?,?,?,?);", [$request->share_bal, $request->mem_id, $request->org_id, $request->date, $request->prod_id, $request->amt, $request->mode]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
+                return response()->json([
+                    'message' => 'No Data Found',
+                    'details' => [],
+                ], 200);
+            }
+
 
             return response()->json([
                 'message' => 'Data Found',
@@ -470,9 +571,9 @@ class ProcessLoan extends Controller
         $validator = Validator::make($request->all(), [
             'org_id' => 'required',
             'appl_date' => 'required',
-            'sanc_date' => 'required',
             'mem_id' => 'required',
-            'appl_no' => 'required',
+            'case_no' => 'required',
+            'ln_purpose' => 'required',
             'prod_id' => 'required',
             'roi' => 'required',
             'duration' => 'required',
@@ -498,6 +599,7 @@ class ProcessLoan extends Controller
                 $cash_drop_table = DB::connection('coops')->statement("Drop Temporary Table If Exists tempsecurity;");
                 $cash_create_table = DB::connection('coops')->statement("Create Temporary Table tempsecurity
                                                                     (
+                                                                        Sec_Src         Int,
                                                                         Dep_Id			Int,
                                                                         Dep_Balance		Numeric(18,2),
                                                                         Sec_Type        Int,
@@ -506,13 +608,35 @@ class ProcessLoan extends Controller
                                                                         Issue_Date      Date,
                                                                         Roi             Numeric(18,2),
                                                                         Matyrity_Date   Date,
-                                                                        Maturity_Value  Numeric(18,2)
+                                                                        Maturity_Value  Numeric(18,2),
+                                                                        Address         Varchar(150),
+                                                                        sec_area        Varchar(100),
+                                                                        sec_owner        Varchar(100),
+                                                                        sec_coown       Varchar(100),
+                                                                        sec_details       Varchar(150),
+                                                                        lati            Varchar(50),
+                                                                        sec_long            Varchar(50),
+                                                                        sec_item     Varchar(150),
+                                                                        sec_brand   varchar(100),
+                                                                        sec_cost     Numeric(18,2),
+                                                                        own_cont    Numeric(18,2)
                                                                     );");
                 if (is_array($request->sec_details)) {
                     $cash_data = $this->convertToObject($request->sec_details);
 
                     foreach ($cash_data as $denom_data) {
-                        $meter_insert =  DB::connection('coops')->statement("Insert Into tempsecurity (Dep_Id,Dep_Balance,Sec_Type,Cert_Type,Cert_No,Issue_Date,Roi,Matyrity_Date,Maturity_Value) Values (?,?,?,?,?,?,?,?,?);", [$denom_data->dep_id, $denom_data->balance, $denom_data->Sec_Type, $denom_data->Cert_Type, $denom_data->Cert_No, $denom_data->Issue_Date, $denom_data->Roi, $denom_data->Matyrity_Date, $denom_data->Maturity_Value]);
+                        $meter_insert =  DB::connection('coops')->statement("Insert Into tempsecurity (Dep_Id,Dep_Balance,Sec_Type,Cert_Type,Cert_No,Issue_Date,Roi,Matyrity_Date,Maturity_Value,Address,sec_area,sec_owner,sec_coown,sec_details,lati,sec_long,sec_item,sec_brand,sec_cost,own_cont,Sec_Src) Values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?);", [$denom_data->dep_id, $denom_data->balance, $denom_data->Sec_Type, $denom_data->Cert_Type, $denom_data->Cert_No, $denom_data->Issue_Date, $denom_data->Roi, $denom_data->Matyrity_Date, $denom_data->Maturity_Value, $denom_data->Address, $denom_data->sec_area, $denom_data->sec_owner, $denom_data->sec_coown, $denom_data->sec_details, $denom_data->lati, $denom_data->sec_long, $denom_data->sec_item, $denom_data->sec_brand, $denom_data->sec_cost, $denom_data->own_cont, $denom_data->Sec_Src]);
+                    }
+                }
+
+                $proj_drop_table = DB::connection('coops')->statement("Drop temporary Table If Exists tempprojdetails;");
+                $proj_create_table = DB::connection('coops')->statement("Create Temporary Table tempprojdetails (proj_name Varchar(100),proj_cost Numeric(18,2),own_cb Numeric(18,2),land_area Varchar(25),hypo_val Numeric(18,2),sec_val Varchar(150),incom_amt Numeric(12,0));");
+
+                if (is_array($request->proj_dtls)) {
+                    $prod_dtls = $this->convertToObject($request->proj_dtls);
+
+                    foreach ($prod_dtls as $proj_data) {
+                        $proj_insert = DB::connection('coops')->statement("Insert Into tempprojdetails (proj_name,proj_cost,own_cb,land_area,hypo_val,sec_val,incom_amt) Values (?,?,?,?,?,?,?);", [$proj_data->prj_name, $proj_data->prj_code, $proj_data->own_cb, $proj_data->land_area, $proj_data->hyp_val, $proj_data->sec_dtls, $proj_data->inc_amt]);
                     }
                 }
 
@@ -529,7 +653,29 @@ class ProcessLoan extends Controller
                     }
                 }
 
-                $sql = DB::connection('coops')->statement("Call USP_LOAN_ADD_APPLICATION(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message);", [$request->appl_date, $request->sanc_date, $request->mem_id, $request->appl_no, $request->ref_ac_no, $request->ledg_folio, $request->prod_id, $request->roi, $request->duration, $request->dur_unit, $request->appl_amount, $request->repay_mode, $request->repay_within, auth()->user()->Id, $request->branch_Id]);
+                $shgmem_drop_table = DB::connection('coops')->statement("Drop Temporary Table If Exists tempshgmemdata;");
+                $shg_mem_create_table = DB::connection('coops')->statement("Create Temporary Table tempshgmemdata (mem_id  Int,ln_amt  Numeric(10,2),sb_id  Int);");
+
+                if (is_array($request->shg_mem)) {
+                    $shg_mem_data = $this->convertToObject($request->shg_mem);
+
+                    foreach ($shg_mem_data as $mem_data) {
+                        $gur_insert = DB::connection('coops')->statement("Insert Into tempshgmemdata (mem_id,ln_amt,sb_id) Values (?,?,?);", [$mem_data->mem_id, $mem_data->ln_amt, $mem_data->sb_id]);
+                    }
+                }
+
+                $charge_drop_table = DB::connection('coops')->statement("Drop Temporary Table If Exists tempcharge;");
+                $charge_create_table = DB::connection('coops')->statement("Create Temporary Table tempcharge (ledg_id Int,ded_amt Numeric(10,2),ded_id Int,ded_perc Numeric(10,2));");
+
+                if (is_array($request->charge_data)) {
+                    $charge_data = $this->convertToObject($request->charge_data);
+
+                    foreach ($charge_data as $charge) {
+                        $gur_insert = DB::connection('coops')->statement("Insert Into tempcharge (ledg_id,ded_amt,ded_id,ded_perc) Values (?,?,?,?);", [$charge->ledg_id, $charge->ded_amt, $charge->ded_id, $charge->ded_perc]);
+                    }
+                }
+
+                $sql = DB::connection('coops')->statement("Call USP_LOAN_ADD_APPLICATION(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message);", [$request->appl_date, $request->mem_id, $request->case_no, $request->ln_purpose, $request->prod_id, $request->roi, $request->duration, $request->dur_unit, $request->appl_amount, $request->repay_mode, $request->repay_within, $request->joint_1, $request->joint_2, $request->ecs_mode, $request->sb_id, $request->bank_id, $request->ref_vouch, $request->fin_id, auth()->user()->Id, $request->branch_Id]);
 
                 if (!$sql) {
                     throw new Exception('Operation Error Found !!');
@@ -585,7 +731,7 @@ class ProcessLoan extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_LOAN_GET_DISB_LIST(?);", [$request->branch_id]);
+            $sql = DB::connection('coops')->select("Call USP_LOAN_GET_DISB_LIST(?,?);", [$request->branch_id, $request->date]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -681,7 +827,7 @@ class ProcessLoan extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_LOAN_SCHDULE_DATA(?,?);", [$request->acct_id, $request->mode]);
+            $sql = DB::connection('coops')->select("Call USP_LOAN_SCHDULE_DATA(?);", [$request->acct_id]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -690,10 +836,10 @@ class ProcessLoan extends Controller
                     'details' => 'Invalid Account No Entred !!',
                 ], 200);
             }
-
+            $loanData = json_decode($sql[0]->loan_data, true);
             return response()->json([
                 'message' => 'Data Found',
-                'details' => $sql,
+                'details' => $loanData,
             ], 200);
         } catch (Exception $ex) {
             $response = response()->json([
@@ -820,7 +966,18 @@ class ProcessLoan extends Controller
                     }
                 }
 
-                $sql = DB::connection('coops')->statement("Call USP_LOAN_POST_DISBURSE(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,@error,@message,@acct_no,@mobile,@disb_date,@disb_amt);", [$request->disb_date, $request->ref_vouch, $request->prod_id, $request->act_id, $request->mem_id, $request->share_id, $request->dep_id, $request->disb_amt, $request->share_amt, $request->dep_amt, $request->ins_amt, $request->mis_amt, $request->share_gl, $request->dep_gl, $request->mis_gl, $request->sb_id, $request->bank_id, $request->fin_id, $request->branch_Id, auth()->user()->Id]);
+                $charge_drop_table = DB::connection('coops')->statement("Drop Temporary Table If Exists tempcharge;");
+                $charge_create_table = DB::connection('coops')->statement("Create Temporary Table tempcharge (ledg_id Int,ded_amt Numeric(10,2),ded_id Int,ded_perc Numeric(10,2),ded_type Tinyint);");
+
+                if (is_array($request->charge_data)) {
+                    $charge_data = $this->convertToObject($request->charge_data);
+
+                    foreach ($charge_data as $charge) {
+                        $gur_insert = DB::connection('coops')->statement("Insert Into tempcharge (ledg_id,ded_amt,ded_id,ded_perc,ded_type) Values (?,?,?,?,?);", [$charge->ledg_id, $charge->ded_amt, $charge->ded_id, $charge->ded_perc, $charge->ded_type]);
+                    }
+                }
+
+                $sql = DB::connection('coops')->statement("Call USP_LOAN_POST_DISBURSE(?,?,?,?,?,?,?,?,?,?,?,@error,@message,@acct_no,@mobile,@disb_date,@disb_amt);", [$request->disb_date, $request->ref_vouch, $request->prod_id, $request->act_id, $request->mem_id, $request->disb_amt, $request->sb_id, $request->bank_id, $request->fin_id, $request->branch_Id, auth()->user()->Id]);
 
                 if (!$sql) {
                     throw new Exception('Operation Not Complete !!');
@@ -841,9 +998,9 @@ class ProcessLoan extends Controller
                     ], 200);
                 } else {
                     DB::connection('coops')->commit();
-                    if ($mobile <> 0 || preg_match('/^\d{10}$/', $mobile)) {
-                        $this->send_on_loan_disburse($request->org_id, $acct_no, $disb_amt, $disb_date, $mobile);
-                    }
+                    // if ($mobile <> 0 || preg_match('/^\d{10}$/', $mobile)) {
+                    //     $this->send_on_loan_disburse($request->org_id, $acct_no, $disb_amt, $disb_date, $mobile);
+                    // }
                     return response()->json([
                         'message' => 'Success',
                         'details' => $message,
@@ -884,7 +1041,7 @@ class ProcessLoan extends Controller
             config()->set('database.connections.coops', $db);
 
             DB::connection('coops')->enableQueryLog();
-            $sql = DB::connection('coops')->select("Call priority_coop_2.USP_GET_LON_REPAY_DATA(?,?);", [$request->acct_no, $request->date]);
+            $sql = DB::connection('coops')->select("Call USP_GET_LON_REPAY_DATA(?,?);", [$request->acct_no, $request->date]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -1037,7 +1194,7 @@ class ProcessLoan extends Controller
             $db['database'] = $org_schema;
             config()->set('database.connections.coops', $db);
 
-            $sql = DB::connection('coops')->select("Call USP_RPT_LOAN_LEDGER(?,?,?,?);", [$request->Acct_Id, $request->form_date, $request->to_date, $request->mode]);
+            $sql = DB::connection('coops')->select("Call USP_RPT_LOAN_LEDGER(?,?,?);", [$request->Acct_Id, $request->form_date, $request->to_date]);
 
             if (empty($sql)) {
                 // Custom validation for no data found
@@ -1046,6 +1203,24 @@ class ProcessLoan extends Controller
                     'details' => [],
                 ], 200);
             }
+
+            foreach ($sql as &$row) {
+
+                $row->Result = json_decode($row->Result, true);
+
+                if (isset($row->Result['basic_details']) && is_string($row->Result['basic_details'])) {
+                    $row->Result['basic_details'] = json_decode($row->Result['basic_details'], true);
+                }
+
+                if (isset($row->Result['transaction_details']) && is_string($row->Result['transaction_details'])) {
+                    $row->Result['transaction_details'] = json_decode($row->Result['transaction_details'], true);
+                }
+            }
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql
+            ]);
 
             return response()->json([
                 'message' => 'Data Found',
@@ -1066,41 +1241,31 @@ class ProcessLoan extends Controller
     {
         try {
 
-            $sql = DB::select("Select Secure_Prod_Id,Max_Allowed From map_org_loan_product Where Id=?", [$request->prod_id]);
-
+            $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
             if (!$sql) {
                 throw new Exception;
             }
-            $prod_id = $sql[0]->Secure_Prod_Id;
-            $max_allow = $sql[0]->Max_Allowed;
-            if ($prod_id != null && $max_allow != null) {
-                $sql = DB::select("Select UDF_GET_ORG_SCHEMA(?) as db;", [$request->org_id]);
-                if (!$sql) {
-                    throw new Exception;
-                }
-                $org_schema = $sql[0]->db;
-                $db = Config::get('database.connections.mysql');
-                $db['database'] = $org_schema;
-                config()->set('database.connections.coops', $db);
-                $sql = DB::connection('coops')->select("Call USP_GET_SECURED_PRODUCT(?,?,?);", [$request->date, $prod_id, $request->mem_id]);
-                if (empty($sql)) {
+            $org_schema = $sql[0]->db;
+            $db = Config::get('database.connections.mysql');
+            $db['database'] = $org_schema;
+            config()->set('database.connections.coops', $db);
 
-                    return response()->json([
-                        'message' => 'Error Found',
-                        'details' => "No Account Found !!",
-                    ], 200);
-                }
+            $sql = DB::connection('coops')->select("Call USP_GET_SECURED_PRODUCT(?,?,?);", [$request->date, $request->prod_id, $request->mem_id]);
+
+            if (empty($sql)) {
+                // Custom validation for no data found
                 return response()->json([
-                    'message' => 'Data Found',
-                    'details' => ["DropdownData" => $sql, "maxAllow" => $max_allow]
-                ], 200);
-            } else {
-                return response()->json([
-                    'message' => 'Error Found',
-                    'details' => 'No Security Found'
+                    'message' => 'No Data Found',
+                    'details' => [],
                 ], 200);
             }
+
+            return response()->json([
+                'message' => 'Data Found',
+                'details' => $sql,
+            ], 200);
         } catch (Exception $ex) {
+
             $response = response()->json([
                 'message' => 'Error Found',
                 'details' => $ex->getMessage(),
